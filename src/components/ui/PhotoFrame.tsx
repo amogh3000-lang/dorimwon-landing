@@ -26,6 +26,9 @@ export function PhotoFrame({ src, alt, aspect = "4:3", priority = false, classNa
         alt={alt}
         fill
         priority={priority}
+        // next/image doesn't set this automatically from `priority` — without it the LCP
+        // image doesn't get browser fetch priority, delaying LCP under real network conditions.
+        fetchPriority={priority ? "high" : "auto"}
         sizes="(min-width: 1024px) 480px, 100vw"
         className="object-cover"
       />
