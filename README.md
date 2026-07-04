@@ -2,8 +2,14 @@
 
 부산 대연동 고수차·보이차 전문 공간 도림원의 랜딩페이지. Next.js (App Router) + TypeScript + Tailwind CSS로 구현.
 
+- **버전:** v1.0.0 ([CHANGELOG.md](./CHANGELOG.md) 참고)
 - **배포 URL:** https://dorimwon-landing.vercel.app
 - **Vercel 프로젝트:** `mudra1/dorimwon-landing`
+
+## 품질 지표
+
+Lighthouse (Production 배포 기준): **Performance 93** · Accessibility 100 · SEO 100 · Best Practices 100
+테스트: Vitest 20개 파일 45개 전부 통과
 
 ## 시작하기
 
