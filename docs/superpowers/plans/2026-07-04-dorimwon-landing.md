@@ -1,45 +1,57 @@
-# 도림원 랜딩페이지 Implementation Plan
+# 도림원 랜딩페이지 Implementation Plan (v2 — 실제 사진 + Gallery + 배포)
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Tasks are grouped into 8 checkpoints (Hero → About → Program → Gallery → Location → Contact → SEO → QA); pause for user approval after each checkpoint's final task.
 
-**Goal:** Build the Dorimwon (도림원) single-page Next.js landing site described in `docs/superpowers/specs/2026-07-04-dorimwon-landing-design.md`, using the user's exact Korean copy, a 5-color brand token system, placeholder imagery, and SEO metadata.
+**Goal:** Build the Dorimwon (도림원) single-page Next.js landing site using the user's exact Korean copy, real shop/product/director photographs (no AI-generated or placeholder imagery), a 5+1-color brand token system, WCAG-conscious accessibility, and a production deploy to Vercel.
 
-**Architecture:** Next.js App Router + TypeScript, Tailwind CSS v4 (CSS-first `@theme` tokens, no `tailwind.config.ts`). Content lives in typed `data/*.ts` modules; presentational components under `src/components/` read from them. A single `src/app/page.tsx` assembles nine section components in spec order. Vitest + React Testing Library provide component-level tests; Next's own `next build` is the integration check for anything that depends on the Next.js runtime (fonts, metadata, OG image) and can't be rendered directly in jsdom.
+**Architecture:** Next.js App Router + TypeScript, Tailwind CSS v4 (CSS-first `@theme` tokens). Content lives in typed `data/*.ts` modules; a `data/media.ts` module centralizes every real photo's path + alt text. `next/image` (via the shared `PhotoFrame` component) provides responsive cropping, lazy loading, and automatic WebP/AVIF negotiation — no separate image-conversion pipeline is needed. Vitest + React Testing Library cover component logic; `next build` + a Lighthouse/manual pass cover what jsdom cannot (fonts, image optimization, real performance).
 
-**Tech Stack:** Next.js (App Router), TypeScript, Tailwind CSS v4, Vitest, @testing-library/react, next/font/google (Noto Serif KR, Noto Sans KR), next/og.
+**Tech Stack:** Next.js (App Router), TypeScript, Tailwind CSS v4, Vitest, @testing-library/react, next/font/google (Noto Serif KR, Noto Sans KR), next/image, next/og, Vercel CLI.
 
 ## Global Constraints
 
-- Color palette limited to 5 brand tokens only: `ink` (먹색), `forest` (짙은 녹색), `umber` (다갈색), `gold` (금색 포인트), `ivory` (배경) — no ad-hoc hex values in components.
-- Headings use a serif ("명조 계열") font; body text uses a gothic ("고딕 계열") font.
-- Mobile-first responsive; profile career-highlight cards must render in a single column on mobile.
-- No auto-sliding carousels; the only animation is a subtle scroll fade-in.
-- No real photos exist yet — every image slot uses the `PlaceholderImage` component; no AI-generated images.
-- All body copy is the user's exact provided Korean text — no invented health claims, no unverified career facts, no extra marketing copy beyond what was given.
-- Phone number `010-5195-8858` must be a `tel:` link that dials immediately.
-- Kakao channel link and map link are not final yet — centralize them as placeholders in `data/site.ts` (`kakaoUrl: '#'`, `mapUrl: '#'`) so a single future edit updates every usage.
+- Color tokens only: `ink`, `ink-soft`, `forest`, `forest-dark`, `umber`, `umber-dark`, `gold` (decorative/borders only), `gold-deep` (text — meets WCAG AA contrast on `ivory`), `ivory`, `ivory-dark`. No ad-hoc hex in components.
+- Headings use a serif ("명조 계열") font; body uses a gothic ("고딕 계열") font.
+- **Real photography only.** Every image slot in Hero, DirectorProfile, RoyalTeaMethod, TeaProducts, and Gallery uses one of the real photographs selected below. **No AI-generated images** (the user's own reference photo `Gemini_Generated_Image_3x6rto3x6rto3x6r.png` was confirmed AI-generated via its Gemini watermark and is explicitly excluded).
+- Selected real photos (source → destination, both under the user's own `C:\Users\SAMSUNG\Desktop\도림원\` folder, confirmed by the user to have no legal/rights issue):
+  - `KakaoTalk_20260618_101041575_02.jpg` → `public/images/director-hero.jpg` (Hero, `priority`)
+  - `KakaoTalk_20260618_101041575_01.jpg` → `public/images/director-portrait.jpg` (DirectorProfile)
+  - `KakaoTalk_20260618_101041575_03.jpg` → `public/images/royal-tea-method.jpg` (RoyalTeaMethod)
+  - `KakaoTalk_20260618_003317324_01.jpg` → `public/images/tea-products-shelf.jpg` (TeaProducts)
+  - `KakaoTalk_20260618_003317324_02.jpg` → `public/images/bangwei-guyi-tea.jpg` (Gallery)
+  - `KakaoTalk_20260618_003317324_09.jpg` → `public/images/gallery-teapots.jpg` (Gallery)
+  - `KakaoTalk_20260618_003317324_17.jpg` → `public/images/gallery-tea-cakes.jpg` (Gallery)
+  - `KakaoTalk_20260618_003317324_04.jpg` → `public/images/gallery-ancient-tree.jpg` (Gallery)
+- Mobile-first responsive; profile career-highlight cards render single-column on mobile.
+- No auto-sliding carousels; only a subtle scroll fade-in (`FadeIn`/`useInView`), unchanged in feel but should read as smooth/premium, not abrupt.
+- All body copy is the user's exact provided Korean text — no invented health claims, no unverified career facts. The one new section (`Gallery`) gets restrained, factual copy only ("도림원의 공간과 차"), no marketing embellishment.
+- Phone number `010-5195-8858` is a `tel:` link. Kakao channel link and map link remain centralized placeholders in `data/site.ts` (`kakaoUrl: '#'`, `mapUrl: '#'`).
+- No unnecessary dependencies — only what's listed in Tech Stack. Every non-trivial component/function gets one short comment explaining *why*, not *what*.
+- Performance target: Lighthouse Performance ≥ 90. Accessibility: WCAG-conscious (contrast, focus states, landmarks, alt text, heading order).
+- Final deploy: `vercel --prod` (user has confirmed the Vercel CLI/account is already connected on this machine).
 
 ---
 
-### Task 1: Project scaffold, brand color tokens, fonts
+## Checkpoint 1: Hero
+
+### Task 1: Project scaffold, brand tokens, fonts, accessibility base styles
 
 **Files:**
 - Create: entire Next.js project via `create-next-app` (App Router, TypeScript, Tailwind, ESLint, `src/` dir, `@/*` alias)
-- Modify: `src/app/globals.css` (brand tokens)
-- Modify: `src/app/layout.tsx` (fonts wired, but metadata/JSON-LD come in Task 14 — leave `metadata` as the scaffold default for now)
+- Modify: `src/app/globals.css`
+- Modify: `src/app/layout.tsx` (fonts only — metadata/JSON-LD/skip-link land in Task 17)
 
 **Interfaces:**
-- Produces: Tailwind utility classes `bg-ink`, `bg-forest`, `bg-forest-dark`, `bg-umber`, `bg-umber-dark`, `bg-gold`, `bg-gold-soft`, `bg-ivory`, `bg-ivory-dark` (and their `text-*`/`border-*` counterparts), plus font utilities `font-serif-kr` and `font-sans-kr`. Every later task's components rely on these exact class names.
+- Produces: Tailwind utilities `bg-ink`, `text-ink-soft`, `bg-forest`, `bg-forest-dark`, `bg-umber`, `bg-umber-dark`, `border-gold`, `text-gold-deep`, `bg-ivory`, `bg-ivory-dark`, plus `font-serif-kr`/`font-sans-kr`. A global `:focus-visible` ring on interactive elements, relied on by every later component without further setup.
 
-- [ ] **Step 1: Scaffold the Next.js project in the current directory**
+- [ ] **Step 1: Scaffold the Next.js project**
 
-Run (from `C:\Users\SAMSUNG\go.dev\A2`):
 ```bash
 npx create-next-app@latest . --typescript --tailwind --eslint --app --src-dir --import-alias "@/*" --use-npm
 ```
-If any prompt appears that the flags didn't cover, accept the default option shown. Since this directory is already a git repo, the CLI will detect that and skip re-running `git init`.
+Accept defaults for any prompt not covered by flags. The directory is already a git repo, so the CLI skips `git init`.
 
-- [ ] **Step 2: Replace `src/app/globals.css` with brand tokens**
+- [ ] **Step 2: Replace `src/app/globals.css`**
 
 ```css
 @import "tailwindcss";
@@ -52,7 +64,8 @@ If any prompt appears that the flags didn't cover, accept the default option sho
   --color-umber: #6b4a30;
   --color-umber-dark: #52381f;
   --color-gold: #c8a15b;
-  --color-gold-soft: #e4cf9d;
+  /* darker than --color-gold: meets WCAG AA (4.5:1) for text on ivory; --color-gold stays for borders/backgrounds only */
+  --color-gold-deep: #8a6a2e;
   --color-ivory: #f7f3ea;
   --color-ivory-dark: #efe8d8;
 
@@ -64,11 +77,16 @@ body {
   background-color: var(--color-ivory);
   color: var(--color-ink);
 }
+
+/* visible keyboard-focus ring on every interactive element, site-wide */
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--color-gold-deep);
+  outline-offset: 2px;
+}
 ```
 
 - [ ] **Step 3: Wire the Korean fonts in `src/app/layout.tsx`**
-
-Replace the scaffolded font imports/usage with:
 
 ```tsx
 import type { Metadata } from "next";
@@ -107,21 +125,16 @@ export default function RootLayout({
 }
 ```
 
-(The `metadata` export and JSON-LD are placeholders to be replaced in full in Task 14 — this task only wires fonts.)
-
 - [ ] **Step 4: Verify the scaffold builds and lints**
 
-Run: `npm run lint`
-Expected: no errors.
-
-Run: `npm run build`
-Expected: build completes successfully (exit code 0).
+Run: `npm run lint` — expect no errors.
+Run: `npm run build` — expect success.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add -A
-git commit -m "Scaffold Next.js project with brand color tokens and Korean fonts"
+git commit -m "Scaffold Next.js project with brand tokens, fonts, and focus-visible base styles"
 ```
 
 ---
@@ -129,21 +142,19 @@ git commit -m "Scaffold Next.js project with brand color tokens and Korean fonts
 ### Task 2: Testing harness (Vitest + React Testing Library)
 
 **Files:**
-- Create: `vitest.config.ts`
-- Create: `src/test/setup.ts`
-- Create: `src/test/sanity.test.ts`
-- Modify: `package.json` (add `test` and `test:watch` scripts)
+- Create: `vitest.config.ts`, `src/test/setup.ts`, `src/test/sanity.test.ts`
+- Modify: `package.json` (`test`, `test:watch` scripts)
 
 **Interfaces:**
-- Produces: `npm test` runs Vitest once (CI mode); `npm run test:watch` runs it in watch mode. Every later task's test files rely on this config (jsdom environment, `@/*` alias resolution, jest-dom matchers, `describe/it/expect` as globals).
+- Produces: `npm test` (CI mode) / `npm run test:watch`. Every later test file relies on jsdom + `@/*` alias resolution + jest-dom matchers + global `describe/it/expect`.
 
-- [ ] **Step 1: Install test dependencies**
+- [ ] **Step 1: Install dependencies**
 
 ```bash
 npm install -D vitest @vitejs/plugin-react vite-tsconfig-paths jsdom @testing-library/react @testing-library/jest-dom @testing-library/user-event
 ```
 
-- [ ] **Step 2: Create `vitest.config.ts`**
+- [ ] **Step 2: `vitest.config.ts`**
 
 ```ts
 import react from "@vitejs/plugin-react";
@@ -160,13 +171,13 @@ export default defineConfig({
 });
 ```
 
-- [ ] **Step 3: Create `src/test/setup.ts`**
+- [ ] **Step 3: `src/test/setup.ts`**
 
 ```ts
 import "@testing-library/jest-dom/vitest";
 ```
 
-- [ ] **Step 4: Add a sanity test to confirm the harness works — `src/test/sanity.test.ts`**
+- [ ] **Step 4: `src/test/sanity.test.ts`**
 
 ```ts
 import { describe, expect, it } from "vitest";
@@ -180,16 +191,14 @@ describe("vitest harness", () => {
 
 - [ ] **Step 5: Add scripts to `package.json`**
 
-Add under `"scripts"`:
 ```json
 "test": "vitest run",
 "test:watch": "vitest"
 ```
 
-- [ ] **Step 6: Run the sanity test**
+- [ ] **Step 6: Run it**
 
-Run: `npm test`
-Expected: 1 passed test file, 1 passed test.
+Run: `npm test` — expect 1 passed test file.
 
 - [ ] **Step 7: Commit**
 
@@ -200,21 +209,85 @@ git commit -m "Add Vitest + React Testing Library harness"
 
 ---
 
-### Task 3: Site data + UI primitives (PlaceholderImage, SectionHeading)
+### Task 3: Real image assets
+
+**Files:**
+- Create: `public/images/director-hero.jpg`, `public/images/director-portrait.jpg`, `public/images/royal-tea-method.jpg`, `public/images/tea-products-shelf.jpg`, `public/images/bangwei-guyi-tea.jpg`, `public/images/gallery-teapots.jpg`, `public/images/gallery-tea-cakes.jpg`, `public/images/gallery-ancient-tree.jpg`
+- Create: `src/data/media.ts`
+
+**Interfaces:**
+- Produces: `media: { heroDirector, directorPortrait, royalTeaMethod, teaProductsShelf, gallery: Array<{src, alt}> }` from `@/data/media` — every image-bearing component in later tasks imports from here (no component hardcodes an image path directly).
+
+- [ ] **Step 1: Copy the selected source photos into `public/images`**
+
+```bash
+cp "C:\Users\SAMSUNG\Desktop\도림원\KakaoTalk_20260618_101041575_02.jpg" "public/images/director-hero.jpg"
+cp "C:\Users\SAMSUNG\Desktop\도림원\KakaoTalk_20260618_101041575_01.jpg" "public/images/director-portrait.jpg"
+cp "C:\Users\SAMSUNG\Desktop\도림원\KakaoTalk_20260618_101041575_03.jpg" "public/images/royal-tea-method.jpg"
+cp "C:\Users\SAMSUNG\Desktop\도림원\KakaoTalk_20260618_003317324_01.jpg" "public/images/tea-products-shelf.jpg"
+cp "C:\Users\SAMSUNG\Desktop\도림원\KakaoTalk_20260618_003317324_02.jpg" "public/images/bangwei-guyi-tea.jpg"
+cp "C:\Users\SAMSUNG\Desktop\도림원\KakaoTalk_20260618_003317324_09.jpg" "public/images/gallery-teapots.jpg"
+cp "C:\Users\SAMSUNG\Desktop\도림원\KakaoTalk_20260618_003317324_17.jpg" "public/images/gallery-tea-cakes.jpg"
+cp "C:\Users\SAMSUNG\Desktop\도림원\KakaoTalk_20260618_003317324_04.jpg" "public/images/gallery-ancient-tree.jpg"
+```
+(If invoked from Bash/git-bash, Windows paths with backslashes still work when quoted as above; if invoked from PowerShell, use `Copy-Item` with the same paths instead.)
+
+- [ ] **Step 2: Write `src/data/media.ts`**
+
+```ts
+// Centralizes every real photo's path + alt text so no component hardcodes an image path directly.
+export const media = {
+  heroDirector: {
+    src: "/images/director-hero.jpg",
+    alt: "다구 앞에서 차를 우리는 도림원 원장 이근주",
+  },
+  directorPortrait: {
+    src: "/images/director-portrait.jpg",
+    alt: "찻자리에 앉아 있는 도림원 원장 이근주",
+  },
+  royalTeaMethod: {
+    src: "/images/royal-tea-method.jpg",
+    alt: "전통 다법 자리에 앉은 도림원 원장 이근주",
+  },
+  teaProductsShelf: {
+    src: "/images/tea-products-shelf.jpg",
+    alt: "도림원 명차 가격 안내판과 진열된 고수차",
+  },
+  gallery: [
+    { src: "/images/bangwei-guyi-tea.jpg", alt: "대나무통에 보관된 방채 고수차" },
+    { src: "/images/gallery-teapots.jpg", alt: "도림원에 진열된 자사호 다구들" },
+    { src: "/images/gallery-tea-cakes.jpg", alt: "색색의 종이로 포장된 고수차 병차 진열" },
+    { src: "/images/gallery-ancient-tree.jpg", alt: "원시림 고차수를 올려다본 사진" },
+  ],
+} as const;
+```
+
+- [ ] **Step 3: Verify the files exist**
+
+Run: `ls public/images` — expect all 8 files listed.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add public/images src/data/media.ts
+git commit -m "Add real photography assets and centralized media data"
+```
+
+---
+
+### Task 4: UI primitives — PhotoFrame, SectionHeading, site data
 
 **Files:**
 - Create: `src/data/site.ts`
-- Create: `src/components/ui/PlaceholderImage.tsx`
-- Create: `src/components/ui/PlaceholderImage.test.tsx`
-- Create: `src/components/ui/SectionHeading.tsx`
-- Create: `src/components/ui/SectionHeading.test.tsx`
+- Create: `src/components/ui/PhotoFrame.tsx`, `src/components/ui/PhotoFrame.test.tsx`
+- Create: `src/components/ui/SectionHeading.tsx`, `src/components/ui/SectionHeading.test.tsx`
 
 **Interfaces:**
-- Produces: `siteInfo: { name, phone, phoneHref, address, kakaoUrl, mapUrl }` from `@/data/site` — every contact-related component in later tasks imports this.
-- Produces: `<PlaceholderImage label: string, aspect?: '1:1' | '4:3' | '16:9', className?: string>` from `@/components/ui/PlaceholderImage`.
-- Produces: `<SectionHeading eyebrow?: string, title: string, className?: string, titleClassName?: string>` from `@/components/ui/SectionHeading` (default `titleClassName` is `"text-ink"`).
+- Produces: `siteInfo: { name, phone, phoneHref, address, kakaoUrl, mapUrl }` from `@/data/site`.
+- Produces: `<PhotoFrame src, alt, aspect?: '1:1'|'4:3'|'16:9'|'3:4', priority?: boolean, className?: string>` from `@/components/ui/PhotoFrame` — the one place `next/image` is used, so every real photo gets consistent rounding/shadow/crop/lazy-loading behavior.
+- Produces: `<SectionHeading eyebrow?: string, title: string, className?: string>` from `@/components/ui/SectionHeading`.
 
-- [ ] **Step 1: Write `src/data/site.ts`**
+- [ ] **Step 1: `src/data/site.ts`**
 
 ```ts
 export const siteInfo = {
@@ -229,72 +302,79 @@ export const siteInfo = {
 } as const;
 ```
 
-- [ ] **Step 2: Write the failing test for PlaceholderImage — `src/components/ui/PlaceholderImage.test.tsx`**
+- [ ] **Step 2: Write the failing test — `src/components/ui/PhotoFrame.test.tsx`**
 
 ```tsx
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { PlaceholderImage } from "./PlaceholderImage";
+import { PhotoFrame } from "./PhotoFrame";
 
-describe("PlaceholderImage", () => {
-  it("renders the label as accessible text", () => {
-    render(<PlaceholderImage label="원장 이근주" />);
-    expect(screen.getByRole("img", { name: "원장 이근주" })).toBeInTheDocument();
+describe("PhotoFrame", () => {
+  it("renders the image with the given alt text", () => {
+    render(<PhotoFrame src="/images/director-hero.jpg" alt="원장 이근주" />);
+    expect(screen.getByAltText("원장 이근주")).toBeInTheDocument();
   });
 
-  it("applies the square aspect class when aspect is 1:1", () => {
-    render(<PlaceholderImage label="찻잔" aspect="1:1" />);
-    expect(screen.getByRole("img", { name: "찻잔" })).toHaveClass("aspect-square");
+  it("applies the requested aspect-ratio class to the wrapper", () => {
+    const { container } = render(<PhotoFrame src="/images/x.jpg" alt="찻잔" aspect="1:1" />);
+    expect(container.firstChild).toHaveClass("aspect-square");
   });
 
   it("defaults to the 4:3 aspect class", () => {
-    render(<PlaceholderImage label="차실" />);
-    expect(screen.getByRole("img", { name: "차실" })).toHaveClass("aspect-[4/3]");
+    const { container } = render(<PhotoFrame src="/images/x.jpg" alt="차실" />);
+    expect(container.firstChild).toHaveClass("aspect-[4/3]");
   });
 });
 ```
 
-- [ ] **Step 3: Run the test to verify it fails**
+- [ ] **Step 3: Run test to verify it fails**
 
-Run: `npm test -- PlaceholderImage`
-Expected: FAIL — `Cannot find module './PlaceholderImage'`
+Run: `npm test -- PhotoFrame` — expect FAIL, module not found.
 
-- [ ] **Step 4: Implement `src/components/ui/PlaceholderImage.tsx`**
+- [ ] **Step 4: Implement `src/components/ui/PhotoFrame.tsx`**
 
 ```tsx
-type Aspect = "1:1" | "4:3" | "16:9";
+import Image from "next/image";
+
+type Aspect = "1:1" | "4:3" | "16:9" | "3:4";
 
 const aspectClassMap: Record<Aspect, string> = {
   "1:1": "aspect-square",
   "4:3": "aspect-[4/3]",
   "16:9": "aspect-video",
+  "3:4": "aspect-[3/4]",
 };
 
-type PlaceholderImageProps = {
-  label: string;
+type PhotoFrameProps = {
+  src: string;
+  alt: string;
   aspect?: Aspect;
+  /** true only for the single largest-contentful-paint image (Hero) — skips lazy-loading so it's not delayed */
+  priority?: boolean;
   className?: string;
 };
 
-export function PlaceholderImage({ label, aspect = "4:3", className = "" }: PlaceholderImageProps) {
+export function PhotoFrame({ src, alt, aspect = "4:3", priority = false, className = "" }: PhotoFrameProps) {
   return (
-    <div
-      role="img"
-      aria-label={label}
-      className={`flex items-center justify-center rounded-2xl bg-gradient-to-br from-ink to-umber-dark shadow-lg ${aspectClassMap[aspect]} ${className}`}
-    >
-      <span className="px-4 text-center text-sm font-medium tracking-wide text-ivory/80">{label}</span>
+    <div className={`relative overflow-hidden rounded-2xl shadow-lg ${aspectClassMap[aspect]} ${className}`}>
+      <Image
+        src={src}
+        alt={alt}
+        fill
+        priority={priority}
+        sizes="(min-width: 1024px) 480px, 100vw"
+        className="object-cover"
+      />
     </div>
   );
 }
 ```
 
-- [ ] **Step 5: Run the test to verify it passes**
+- [ ] **Step 5: Run test to verify it passes**
 
-Run: `npm test -- PlaceholderImage`
-Expected: PASS (3 tests)
+Run: `npm test -- PhotoFrame` — expect PASS (3 tests).
 
-- [ ] **Step 6: Write the failing test for SectionHeading — `src/components/ui/SectionHeading.test.tsx`**
+- [ ] **Step 6: Write the failing test — `src/components/ui/SectionHeading.test.tsx`**
 
 ```tsx
 import { render, screen } from "@testing-library/react";
@@ -311,18 +391,12 @@ describe("SectionHeading", () => {
     render(<SectionHeading eyebrow="ABOUT" title="도림원 소개" />);
     expect(screen.getByText("ABOUT")).toBeInTheDocument();
   });
-
-  it("applies a custom titleClassName when provided", () => {
-    render(<SectionHeading title="방문 안내" titleClassName="text-ivory" />);
-    expect(screen.getByRole("heading", { name: "방문 안내" })).toHaveClass("text-ivory");
-  });
 });
 ```
 
-- [ ] **Step 7: Run the test to verify it fails**
+- [ ] **Step 7: Run test to verify it fails**
 
-Run: `npm test -- SectionHeading`
-Expected: FAIL — `Cannot find module './SectionHeading'`
+Run: `npm test -- SectionHeading` — expect FAIL, module not found.
 
 - [ ] **Step 8: Implement `src/components/ui/SectionHeading.tsx`**
 
@@ -331,53 +405,48 @@ type SectionHeadingProps = {
   eyebrow?: string;
   title: string;
   className?: string;
-  titleClassName?: string;
 };
 
-export function SectionHeading({
-  eyebrow,
-  title,
-  className = "",
-  titleClassName = "text-ink",
-}: SectionHeadingProps) {
+export function SectionHeading({ eyebrow, title, className = "" }: SectionHeadingProps) {
   return (
     <div className={`mb-8 ${className}`}>
-      {eyebrow ? <p className="mb-2 text-sm font-medium tracking-widest text-gold">{eyebrow}</p> : null}
-      <h2 className={`font-serif-kr text-2xl font-semibold md:text-3xl ${titleClassName}`}>{title}</h2>
+      {eyebrow ? (
+        <p className="mb-2 text-sm font-medium tracking-widest text-gold-deep">{eyebrow}</p>
+      ) : null}
+      <h2 className="font-serif-kr text-2xl font-semibold text-ink md:text-3xl">{title}</h2>
     </div>
   );
 }
 ```
 
-- [ ] **Step 9: Run the test to verify it passes**
+- [ ] **Step 9: Run test to verify it passes**
 
-Run: `npm test -- SectionHeading`
-Expected: PASS (3 tests)
+Run: `npm test -- SectionHeading` — expect PASS (2 tests).
 
 - [ ] **Step 10: Commit**
 
 ```bash
-git add src/data/site.ts src/components/ui/PlaceholderImage.tsx src/components/ui/PlaceholderImage.test.tsx src/components/ui/SectionHeading.tsx src/components/ui/SectionHeading.test.tsx
-git commit -m "Add site data and PlaceholderImage/SectionHeading primitives"
+git add src/data/site.ts src/components/ui/PhotoFrame.tsx src/components/ui/PhotoFrame.test.tsx src/components/ui/SectionHeading.tsx src/components/ui/SectionHeading.test.tsx
+git commit -m "Add site data, PhotoFrame (next/image wrapper), and SectionHeading primitives"
 ```
 
 ---
 
-### Task 4: Hero section
+### Task 5: Hero section
 
 **Files:**
-- Create: `src/components/Hero.tsx`
-- Create: `src/components/Hero.test.tsx`
+- Create: `src/components/Hero.tsx`, `src/components/Hero.test.tsx`
 
 **Interfaces:**
-- Consumes: `PlaceholderImage` from `@/components/ui/PlaceholderImage`.
-- Produces: `<Hero />` (no props) from `@/components/Hero` — used by `page.tsx` in Task 13. Renders an `<h1>` and two CTA `<a>` links both pointing to `#contact`.
+- Consumes: `PhotoFrame` from `@/components/ui/PhotoFrame`, `media.heroDirector` from `@/data/media`.
+- Produces: `<Hero />` (no props) from `@/components/Hero` — used by `page.tsx` in Task 16. Renders an `<h1>` and two CTA `<a>` links pointing to `#contact`.
 
 - [ ] **Step 1: Write the failing test — `src/components/Hero.test.tsx`**
 
 ```tsx
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { media } from "@/data/media";
 import { Hero } from "./Hero";
 
 describe("Hero", () => {
@@ -393,25 +462,31 @@ describe("Hero", () => {
     expect(screen.getByRole("link", { name: "수업 문의하기" })).toHaveAttribute("href", "#contact");
     expect(screen.getByRole("link", { name: "고수차 상담하기" })).toHaveAttribute("href", "#contact");
   });
+
+  it("renders the real director photo, not a placeholder", () => {
+    render(<Hero />);
+    expect(screen.getByAltText(media.heroDirector.alt)).toBeInTheDocument();
+  });
 });
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `npm test -- Hero`
-Expected: FAIL — `Cannot find module './Hero'`
+Run: `npm test -- Hero` — expect FAIL, module not found.
 
 - [ ] **Step 3: Implement `src/components/Hero.tsx`**
 
 ```tsx
-import { PlaceholderImage } from "@/components/ui/PlaceholderImage";
+import { media } from "@/data/media";
+import { PhotoFrame } from "@/components/ui/PhotoFrame";
 
 export function Hero() {
   return (
     <section className="bg-ivory">
       <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-16 lg:flex-row lg:items-center lg:gap-16 lg:py-24">
         <div className="flex-1 lg:order-2">
-          <PlaceholderImage label="도림원 원장과 찻잔" aspect="4:3" />
+          {/* priority: this is the page's LCP element, must not be lazy-loaded */}
+          <PhotoFrame src={media.heroDirector.src} alt={media.heroDirector.alt} aspect="4:3" priority />
         </div>
         <div className="flex-1 lg:order-1">
           <h1 className="font-serif-kr text-3xl font-bold leading-snug text-ink md:text-4xl lg:text-5xl">
@@ -446,29 +521,33 @@ export function Hero() {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `npm test -- Hero`
-Expected: PASS (2 tests)
+Run: `npm test -- Hero` — expect PASS (3 tests).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add src/components/Hero.tsx src/components/Hero.test.tsx
-git commit -m "Add Hero section"
+git commit -m "Add Hero section with real director photo"
 ```
+
+- [ ] **Step 6: Checkpoint — show the user**
+
+Start the dev server (`preview_start`) and screenshot the Hero section at desktop and mobile widths. Report back and wait for approval before starting Checkpoint 2.
 
 ---
 
-### Task 5: 도림원 소개 (AboutDorimwon) section
+## Checkpoint 2: About
+
+### Task 6: 도림원 소개 (AboutDorimwon)
 
 **Files:**
-- Create: `src/components/AboutDorimwon.tsx`
-- Create: `src/components/AboutDorimwon.test.tsx`
+- Create: `src/components/AboutDorimwon.tsx`, `src/components/AboutDorimwon.test.tsx`
 
 **Interfaces:**
-- Consumes: `SectionHeading` from `@/components/ui/SectionHeading`.
-- Produces: `<AboutDorimwon />` (no props) from `@/components/AboutDorimwon`, section `id="about"`.
+- Consumes: `SectionHeading`.
+- Produces: `<AboutDorimwon />` from `@/components/AboutDorimwon`, section `id="about"`.
 
-- [ ] **Step 1: Write the failing test — `src/components/AboutDorimwon.test.tsx`**
+- [ ] **Step 1: Write the failing test**
 
 ```tsx
 import { render, screen } from "@testing-library/react";
@@ -494,8 +573,7 @@ describe("AboutDorimwon", () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `npm test -- AboutDorimwon`
-Expected: FAIL — `Cannot find module './AboutDorimwon'`
+Run: `npm test -- AboutDorimwon` — expect FAIL, module not found.
 
 - [ ] **Step 3: Implement `src/components/AboutDorimwon.tsx`**
 
@@ -526,8 +604,7 @@ export function AboutDorimwon() {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `npm test -- AboutDorimwon`
-Expected: PASS (2 tests)
+Run: `npm test -- AboutDorimwon` — expect PASS (2 tests).
 
 - [ ] **Step 5: Commit**
 
@@ -538,19 +615,18 @@ git commit -m "Add AboutDorimwon section"
 
 ---
 
-### Task 6: 원장 프로필 데이터 + DirectorProfile section
+### Task 7: 원장 프로필 데이터 + DirectorProfile
 
 **Files:**
 - Create: `src/data/profile.ts`
-- Create: `src/components/DirectorProfile.tsx`
-- Create: `src/components/DirectorProfile.test.tsx`
+- Create: `src/components/DirectorProfile.tsx`, `src/components/DirectorProfile.test.tsx`
 
 **Interfaces:**
-- Produces: `directorProfile: { name: string, bio: readonly string[], careerHighlights: readonly string[] }` from `@/data/profile`.
-- Consumes: `PlaceholderImage`, `SectionHeading`.
-- Produces: `<DirectorProfile />` (no props) from `@/components/DirectorProfile`, section `id="profile"`.
+- Produces: `directorProfile: { name, bio: readonly string[], careerHighlights: readonly string[] }` from `@/data/profile`.
+- Consumes: `PhotoFrame`, `SectionHeading`, `media.directorPortrait`.
+- Produces: `<DirectorProfile />` from `@/components/DirectorProfile`, section `id="profile"`.
 
-- [ ] **Step 1: Write `src/data/profile.ts`**
+- [ ] **Step 1: `src/data/profile.ts`**
 
 ```ts
 export const directorProfile = {
@@ -574,12 +650,13 @@ export const directorProfile = {
 } as const;
 ```
 
-- [ ] **Step 2: Write the failing test — `src/components/DirectorProfile.test.tsx`**
+- [ ] **Step 2: Write the failing test**
 
 ```tsx
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { directorProfile } from "@/data/profile";
+import { media } from "@/data/media";
 import { DirectorProfile } from "./DirectorProfile";
 
 describe("DirectorProfile", () => {
@@ -588,31 +665,31 @@ describe("DirectorProfile", () => {
     expect(screen.getByRole("heading", { name: "도림원 원장 이근주" })).toBeInTheDocument();
   });
 
-  it("renders all 8 career highlight cards", () => {
+  it("renders the real director portrait photo", () => {
+    render(<DirectorProfile />);
+    expect(screen.getByAltText(media.directorPortrait.alt)).toBeInTheDocument();
+  });
+
+  it("renders all 8 career highlight cards in a single mobile column", () => {
     render(<DirectorProfile />);
     const items = screen.getAllByRole("listitem");
     expect(items).toHaveLength(directorProfile.careerHighlights.length);
+    expect(items[0].parentElement).toHaveClass("grid-cols-1");
     expect(screen.getByText("황궁다법 전승자")).toBeInTheDocument();
-    expect(screen.getByText("검도 9단")).toBeInTheDocument();
-  });
-
-  it("renders the career highlight list in a single mobile column", () => {
-    render(<DirectorProfile />);
-    expect(screen.getAllByRole("listitem")[0].parentElement).toHaveClass("grid-cols-1");
   });
 });
 ```
 
 - [ ] **Step 3: Run test to verify it fails**
 
-Run: `npm test -- DirectorProfile`
-Expected: FAIL — `Cannot find module './DirectorProfile'`
+Run: `npm test -- DirectorProfile` — expect FAIL, module not found.
 
 - [ ] **Step 4: Implement `src/components/DirectorProfile.tsx`**
 
 ```tsx
 import { directorProfile } from "@/data/profile";
-import { PlaceholderImage } from "@/components/ui/PlaceholderImage";
+import { media } from "@/data/media";
+import { PhotoFrame } from "@/components/ui/PhotoFrame";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 
 export function DirectorProfile() {
@@ -621,7 +698,7 @@ export function DirectorProfile() {
       <div className="mx-auto max-w-5xl px-4 py-16">
         <SectionHeading title={`도림원 원장 ${directorProfile.name}`} />
         <div className="grid gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] md:items-start">
-          <PlaceholderImage label={`원장 ${directorProfile.name}`} aspect="1:1" />
+          <PhotoFrame src={media.directorPortrait.src} alt={media.directorPortrait.alt} aspect="3:4" />
           <div className="space-y-4 text-base leading-relaxed text-ink-soft md:text-lg">
             {directorProfile.bio.map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
@@ -646,29 +723,27 @@ export function DirectorProfile() {
 
 - [ ] **Step 5: Run test to verify it passes**
 
-Run: `npm test -- DirectorProfile`
-Expected: PASS (3 tests)
+Run: `npm test -- DirectorProfile` — expect PASS (3 tests).
 
 - [ ] **Step 6: Commit**
 
 ```bash
 git add src/data/profile.ts src/components/DirectorProfile.tsx src/components/DirectorProfile.test.tsx
-git commit -m "Add director profile data and section"
+git commit -m "Add director profile data and section with real portrait photo"
 ```
 
 ---
 
-### Task 7: 핵심 가치 (CoreValues) section
+### Task 8: 핵심 가치 (CoreValues)
 
 **Files:**
-- Create: `src/components/CoreValues.tsx`
-- Create: `src/components/CoreValues.test.tsx`
+- Create: `src/components/CoreValues.tsx`, `src/components/CoreValues.test.tsx`
 
 **Interfaces:**
 - Consumes: `SectionHeading`.
-- Produces: `<CoreValues />` (no props) from `@/components/CoreValues`, section `id="values"`.
+- Produces: `<CoreValues />` from `@/components/CoreValues`, section `id="values"`.
 
-- [ ] **Step 1: Write the failing test — `src/components/CoreValues.test.tsx`**
+- [ ] **Step 1: Write the failing test**
 
 ```tsx
 import { render, screen } from "@testing-library/react";
@@ -692,8 +767,7 @@ describe("CoreValues", () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `npm test -- CoreValues`
-Expected: FAIL — `Cannot find module './CoreValues'`
+Run: `npm test -- CoreValues` — expect FAIL, module not found.
 
 - [ ] **Step 3: Implement `src/components/CoreValues.tsx`**
 
@@ -736,8 +810,7 @@ export function CoreValues() {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `npm test -- CoreValues`
-Expected: PASS (2 tests)
+Run: `npm test -- CoreValues` — expect PASS (2 tests).
 
 - [ ] **Step 5: Commit**
 
@@ -746,133 +819,26 @@ git add src/components/CoreValues.tsx src/components/CoreValues.test.tsx
 git commit -m "Add core values section"
 ```
 
----
+- [ ] **Step 6: Checkpoint — show the user**
 
-### Task 8: 상품 데이터 + TeaProducts section
-
-**Files:**
-- Create: `src/data/products.ts`
-- Create: `src/components/TeaProducts.tsx`
-- Create: `src/components/TeaProducts.test.tsx`
-
-**Interfaces:**
-- Produces: `teaProductCategories: readonly string[]` (8 items) from `@/data/products`.
-- Consumes: `PlaceholderImage`, `SectionHeading`.
-- Produces: `<TeaProducts />` (no props) from `@/components/TeaProducts`, section `id="tea"`.
-
-- [ ] **Step 1: Write `src/data/products.ts`**
-
-```ts
-export const teaProductCategories = [
-  "고수차",
-  "교목고수차",
-  "황금보이",
-  "빙도",
-  "노반장",
-  "무이암차",
-  "선물용 차 세트",
-  "차 입문 세트",
-] as const;
-```
-
-- [ ] **Step 2: Write the failing test — `src/components/TeaProducts.test.tsx`**
-
-```tsx
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { teaProductCategories } from "@/data/products";
-import { TeaProducts } from "./TeaProducts";
-
-describe("TeaProducts", () => {
-  it("renders the section title", () => {
-    render(<TeaProducts />);
-    expect(
-      screen.getByRole("heading", { name: "고수차와 보이차, 오래된 나무가 전하는 깊이" })
-    ).toBeInTheDocument();
-  });
-
-  it("renders every product category", () => {
-    render(<TeaProducts />);
-    for (const category of teaProductCategories) {
-      expect(screen.getByText(category)).toBeInTheDocument();
-    }
-  });
-});
-```
-
-- [ ] **Step 3: Run test to verify it fails**
-
-Run: `npm test -- TeaProducts`
-Expected: FAIL — `Cannot find module './TeaProducts'`
-
-- [ ] **Step 4: Implement `src/components/TeaProducts.tsx`**
-
-```tsx
-import { teaProductCategories } from "@/data/products";
-import { PlaceholderImage } from "@/components/ui/PlaceholderImage";
-import { SectionHeading } from "@/components/ui/SectionHeading";
-
-export function TeaProducts() {
-  return (
-    <section id="tea" className="bg-ivory">
-      <div className="mx-auto max-w-5xl px-4 py-16">
-        <SectionHeading title="고수차와 보이차, 오래된 나무가 전하는 깊이" />
-        <div className="grid gap-10 md:grid-cols-2 md:items-start">
-          <PlaceholderImage label="보이차 병차" aspect="4:3" />
-          <div className="space-y-4 text-base leading-relaxed text-ink-soft md:text-lg">
-            <p>
-              고수차는 오랜 세월 땅속 깊이 뿌리내린 차나무에서 얻은 잎으로 만든 차입니다. 특히 교목 고차수는
-              수령, 산지, 채엽 시기, 제다 방식에 따라 향과 맛, 기운이 크게 달라집니다.
-            </p>
-            <p>
-              보이차는 시간이 지나며 변화를 품는 차입니다. 좋은 보이차는 처음의 향뿐 아니라 뒤로 갈수록
-              이어지는 깊은 여운, 안정감, 균형감이 중요합니다.
-            </p>
-          </div>
-        </div>
-        <ul className="mt-10 flex flex-wrap gap-3">
-          {teaProductCategories.map((category) => (
-            <li
-              key={category}
-              className="rounded-full border border-gold/50 bg-ivory-dark px-4 py-2 text-sm font-medium text-ink"
-            >
-              {category}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
-```
-
-- [ ] **Step 5: Run test to verify it passes**
-
-Run: `npm test -- TeaProducts`
-Expected: PASS (2 tests)
-
-- [ ] **Step 6: Commit**
-
-```bash
-git add src/data/products.ts src/components/TeaProducts.tsx src/components/TeaProducts.test.tsx
-git commit -m "Add tea products data and section"
-```
+Screenshot About + DirectorProfile + CoreValues in the preview tool (desktop and mobile — confirm career cards are single-column on mobile). Report back and wait for approval before Checkpoint 3.
 
 ---
+
+## Checkpoint 3: Program
 
 ### Task 9: 수업 데이터 + CourseSection
 
 **Files:**
 - Create: `src/data/courses.ts`
-- Create: `src/components/CourseSection.tsx`
-- Create: `src/components/CourseSection.test.tsx`
+- Create: `src/components/CourseSection.tsx`, `src/components/CourseSection.test.tsx`
 
 **Interfaces:**
 - Produces: `courses: ReadonlyArray<{ name: string; description: string }>` (5 items) from `@/data/courses`.
 - Consumes: `SectionHeading`.
-- Produces: `<CourseSection />` (no props) from `@/components/CourseSection`, section `id="course"`.
+- Produces: `<CourseSection />` from `@/components/CourseSection`, section `id="course"`.
 
-- [ ] **Step 1: Write `src/data/courses.ts`**
+- [ ] **Step 1: `src/data/courses.ts`**
 
 ```ts
 export const courses = [
@@ -884,7 +850,7 @@ export const courses = [
 ] as const;
 ```
 
-- [ ] **Step 2: Write the failing test — `src/components/CourseSection.test.tsx`**
+- [ ] **Step 2: Write the failing test**
 
 ```tsx
 import { render, screen } from "@testing-library/react";
@@ -910,8 +876,7 @@ describe("CourseSection", () => {
 
 - [ ] **Step 3: Run test to verify it fails**
 
-Run: `npm test -- CourseSection`
-Expected: FAIL — `Cannot find module './CourseSection'`
+Run: `npm test -- CourseSection` — expect FAIL, module not found.
 
 - [ ] **Step 4: Implement `src/components/CourseSection.tsx`**
 
@@ -945,8 +910,7 @@ export function CourseSection() {
 
 - [ ] **Step 5: Run test to verify it passes**
 
-Run: `npm test -- CourseSection`
-Expected: PASS (2 tests, 5 assertions in the second)
+Run: `npm test -- CourseSection` — expect PASS (2 tests).
 
 - [ ] **Step 6: Commit**
 
@@ -957,21 +921,21 @@ git commit -m "Add course data and section"
 
 ---
 
-### Task 10: 황궁다법 (RoyalTeaMethod) section
+### Task 10: 황궁다법 (RoyalTeaMethod)
 
 **Files:**
-- Create: `src/components/RoyalTeaMethod.tsx`
-- Create: `src/components/RoyalTeaMethod.test.tsx`
+- Create: `src/components/RoyalTeaMethod.tsx`, `src/components/RoyalTeaMethod.test.tsx`
 
 **Interfaces:**
-- Consumes: `PlaceholderImage`, `SectionHeading`.
-- Produces: `<RoyalTeaMethod />` (no props) from `@/components/RoyalTeaMethod`, section `id="royal-tea-method"`.
+- Consumes: `PhotoFrame`, `SectionHeading`, `media.royalTeaMethod`.
+- Produces: `<RoyalTeaMethod />` from `@/components/RoyalTeaMethod`, section `id="royal-tea-method"`.
 
-- [ ] **Step 1: Write the failing test — `src/components/RoyalTeaMethod.test.tsx`**
+- [ ] **Step 1: Write the failing test**
 
 ```tsx
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { media } from "@/data/media";
 import { RoyalTeaMethod } from "./RoyalTeaMethod";
 
 describe("RoyalTeaMethod", () => {
@@ -985,18 +949,23 @@ describe("RoyalTeaMethod", () => {
     expect(screen.getByText("도림원은 한국과 중국의 차문화를 함께 연구하는 공간입니다.")).toBeInTheDocument();
     expect(screen.getByText(/황궁다법은 중국 황실 문화와/)).toBeInTheDocument();
   });
+
+  it("renders the real royal-tea-method photo", () => {
+    render(<RoyalTeaMethod />);
+    expect(screen.getByAltText(media.royalTeaMethod.alt)).toBeInTheDocument();
+  });
 });
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `npm test -- RoyalTeaMethod`
-Expected: FAIL — `Cannot find module './RoyalTeaMethod'`
+Run: `npm test -- RoyalTeaMethod` — expect FAIL, module not found.
 
 - [ ] **Step 3: Implement `src/components/RoyalTeaMethod.tsx`**
 
 ```tsx
-import { PlaceholderImage } from "@/components/ui/PlaceholderImage";
+import { media } from "@/data/media";
+import { PhotoFrame } from "@/components/ui/PhotoFrame";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 
 export function RoyalTeaMethod() {
@@ -1014,7 +983,7 @@ export function RoyalTeaMethod() {
             <p>도림원은 차를 통해 한국과 중국의 문화 교류를 이어가며, 차의 이론과 실제를 함께 전합니다.</p>
           </div>
           <div className="md:order-1">
-            <PlaceholderImage label="황궁다법 시연" aspect="4:3" />
+            <PhotoFrame src={media.royalTeaMethod.src} alt={media.royalTeaMethod.alt} aspect="4:3" />
           </div>
         </div>
       </div>
@@ -1025,52 +994,248 @@ export function RoyalTeaMethod() {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `npm test -- RoyalTeaMethod`
-Expected: PASS (2 tests)
+Run: `npm test -- RoyalTeaMethod` — expect PASS (3 tests).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add src/components/RoyalTeaMethod.tsx src/components/RoyalTeaMethod.test.tsx
-git commit -m "Add royal tea method section"
+git commit -m "Add royal tea method section with real photo"
+```
+
+- [ ] **Step 6: Checkpoint — show the user**
+
+Screenshot CourseSection + RoyalTeaMethod. Report back and wait for approval before Checkpoint 4.
+
+---
+
+## Checkpoint 4: Gallery
+
+### Task 11: 상품 데이터 + TeaProducts
+
+**Files:**
+- Create: `src/data/products.ts`
+- Create: `src/components/TeaProducts.tsx`, `src/components/TeaProducts.test.tsx`
+
+**Interfaces:**
+- Produces: `teaProductCategories: readonly string[]` (8 items) from `@/data/products`.
+- Consumes: `PhotoFrame`, `SectionHeading`, `media.teaProductsShelf`.
+- Produces: `<TeaProducts />` from `@/components/TeaProducts`, section `id="tea"`.
+
+- [ ] **Step 1: `src/data/products.ts`**
+
+```ts
+export const teaProductCategories = [
+  "고수차",
+  "교목고수차",
+  "황금보이",
+  "빙도",
+  "노반장",
+  "무이암차",
+  "선물용 차 세트",
+  "차 입문 세트",
+] as const;
+```
+
+- [ ] **Step 2: Write the failing test**
+
+```tsx
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { teaProductCategories } from "@/data/products";
+import { media } from "@/data/media";
+import { TeaProducts } from "./TeaProducts";
+
+describe("TeaProducts", () => {
+  it("renders the section title", () => {
+    render(<TeaProducts />);
+    expect(
+      screen.getByRole("heading", { name: "고수차와 보이차, 오래된 나무가 전하는 깊이" })
+    ).toBeInTheDocument();
+  });
+
+  it("renders every product category", () => {
+    render(<TeaProducts />);
+    for (const category of teaProductCategories) {
+      expect(screen.getByText(category)).toBeInTheDocument();
+    }
+  });
+
+  it("renders the real tea-shelf photo", () => {
+    render(<TeaProducts />);
+    expect(screen.getByAltText(media.teaProductsShelf.alt)).toBeInTheDocument();
+  });
+});
+```
+
+- [ ] **Step 3: Run test to verify it fails**
+
+Run: `npm test -- TeaProducts` — expect FAIL, module not found.
+
+- [ ] **Step 4: Implement `src/components/TeaProducts.tsx`**
+
+```tsx
+import { teaProductCategories } from "@/data/products";
+import { media } from "@/data/media";
+import { PhotoFrame } from "@/components/ui/PhotoFrame";
+import { SectionHeading } from "@/components/ui/SectionHeading";
+
+export function TeaProducts() {
+  return (
+    <section id="tea" className="bg-ivory">
+      <div className="mx-auto max-w-5xl px-4 py-16">
+        <SectionHeading title="고수차와 보이차, 오래된 나무가 전하는 깊이" />
+        <div className="grid gap-10 md:grid-cols-2 md:items-start">
+          <PhotoFrame src={media.teaProductsShelf.src} alt={media.teaProductsShelf.alt} aspect="4:3" />
+          <div className="space-y-4 text-base leading-relaxed text-ink-soft md:text-lg">
+            <p>
+              고수차는 오랜 세월 땅속 깊이 뿌리내린 차나무에서 얻은 잎으로 만든 차입니다. 특히 교목 고차수는
+              수령, 산지, 채엽 시기, 제다 방식에 따라 향과 맛, 기운이 크게 달라집니다.
+            </p>
+            <p>
+              보이차는 시간이 지나며 변화를 품는 차입니다. 좋은 보이차는 처음의 향뿐 아니라 뒤로 갈수록
+              이어지는 깊은 여운, 안정감, 균형감이 중요합니다.
+            </p>
+          </div>
+        </div>
+        <ul className="mt-10 flex flex-wrap gap-3">
+          {teaProductCategories.map((category) => (
+            <li
+              key={category}
+              className="rounded-full border border-gold/50 bg-ivory-dark px-4 py-2 text-sm font-medium text-ink"
+            >
+              {category}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+```
+
+- [ ] **Step 5: Run test to verify it passes**
+
+Run: `npm test -- TeaProducts` — expect PASS (3 tests).
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add src/data/products.ts src/components/TeaProducts.tsx src/components/TeaProducts.test.tsx
+git commit -m "Add tea products data and section with real shelf photo"
 ```
 
 ---
 
-### Task 11: ContactSection (방문 안내 + 문의 CTA)
+### Task 12: Gallery (신규 섹션)
 
 **Files:**
-- Create: `src/components/ContactSection.tsx`
-- Create: `src/components/ContactSection.test.tsx`
+- Create: `src/components/Gallery.tsx`, `src/components/Gallery.test.tsx`
+
+**Interfaces:**
+- Consumes: `PhotoFrame`, `SectionHeading`, `media.gallery`.
+- Produces: `<Gallery />` from `@/components/Gallery`, section `id="gallery"`.
+
+- [ ] **Step 1: Write the failing test**
+
+```tsx
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { media } from "@/data/media";
+import { Gallery } from "./Gallery";
+
+describe("Gallery", () => {
+  it("renders the section title", () => {
+    render(<Gallery />);
+    expect(screen.getByRole("heading", { name: "도림원의 공간과 차" })).toBeInTheDocument();
+  });
+
+  it("renders every gallery photo with its own alt text", () => {
+    render(<Gallery />);
+    for (const photo of media.gallery) {
+      expect(screen.getByAltText(photo.alt)).toBeInTheDocument();
+    }
+  });
+});
+```
+
+- [ ] **Step 2: Run test to verify it fails**
+
+Run: `npm test -- Gallery` — expect FAIL, module not found.
+
+- [ ] **Step 3: Implement `src/components/Gallery.tsx`**
+
+```tsx
+import { media } from "@/data/media";
+import { PhotoFrame } from "@/components/ui/PhotoFrame";
+import { SectionHeading } from "@/components/ui/SectionHeading";
+
+export function Gallery() {
+  return (
+    <section id="gallery" className="bg-ivory-dark">
+      <div className="mx-auto max-w-5xl px-4 py-16">
+        <SectionHeading eyebrow="GALLERY" title="도림원의 공간과 차" />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {media.gallery.map((photo) => (
+            <PhotoFrame key={photo.src} src={photo.src} alt={photo.alt} aspect="1:1" />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+```
+
+- [ ] **Step 4: Run test to verify it passes**
+
+Run: `npm test -- Gallery` — expect PASS (2 tests).
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/components/Gallery.tsx src/components/Gallery.test.tsx
+git commit -m "Add Gallery section showcasing real shop and product photos"
+```
+
+- [ ] **Step 6: Checkpoint — show the user**
+
+Screenshot TeaProducts + Gallery. Report back and wait for approval before Checkpoint 5.
+
+---
+
+## Checkpoint 5: Location
+
+### Task 13: VisitInfo (방문 및 상담 안내)
+
+**Files:**
+- Create: `src/components/VisitInfo.tsx`, `src/components/VisitInfo.test.tsx`
 
 **Interfaces:**
 - Consumes: `siteInfo` from `@/data/site`, `SectionHeading`.
-- Produces: `<ContactSection />` (no props) from `@/components/ContactSection`, section `id="contact"` (this is the anchor target used by `Hero`'s CTA links and, in Task 12, `StickyCTA`'s "수업 문의" link).
+- Produces: `<VisitInfo />` from `@/components/VisitInfo`, section `id="visit"`.
 
-- [ ] **Step 1: Write the failing test — `src/components/ContactSection.test.tsx`**
+- [ ] **Step 1: Write the failing test**
 
 ```tsx
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { siteInfo } from "@/data/site";
-import { ContactSection } from "./ContactSection";
+import { VisitInfo } from "./VisitInfo";
 
-describe("ContactSection", () => {
+describe("VisitInfo", () => {
+  it("renders the section title", () => {
+    render(<VisitInfo />);
+    expect(screen.getByRole("heading", { name: "도림원 방문 및 상담 안내" })).toBeInTheDocument();
+  });
+
   it("renders the address and phone number", () => {
-    render(<ContactSection />);
+    render(<VisitInfo />);
     expect(screen.getByText(siteInfo.address)).toBeInTheDocument();
     expect(screen.getByText(siteInfo.phone)).toBeInTheDocument();
   });
 
-  it("links the phone CTA buttons to the tel: href", () => {
-    render(<ContactSection />);
-    expect(screen.getByRole("link", { name: "전화 문의하기" })).toHaveAttribute("href", siteInfo.phoneHref);
-    expect(screen.getByRole("link", { name: "수업 상담하기" })).toHaveAttribute("href", siteInfo.phoneHref);
-  });
-
-  it("links the kakao and map buttons to their configured URLs", () => {
-    render(<ContactSection />);
-    expect(screen.getByRole("link", { name: "카카오톡 문의하기" })).toHaveAttribute("href", siteInfo.kakaoUrl);
+  it("links the map button to the configured map URL", () => {
+    render(<VisitInfo />);
     expect(screen.getByRole("link", { name: "오시는 길 보기" })).toHaveAttribute("href", siteInfo.mapUrl);
   });
 });
@@ -1078,71 +1243,43 @@ describe("ContactSection", () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `npm test -- ContactSection`
-Expected: FAIL — `Cannot find module './ContactSection'`
+Run: `npm test -- VisitInfo` — expect FAIL, module not found.
 
-- [ ] **Step 3: Implement `src/components/ContactSection.tsx`**
+- [ ] **Step 3: Implement `src/components/VisitInfo.tsx`**
 
 ```tsx
 import { siteInfo } from "@/data/site";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 
-export function ContactSection() {
+export function VisitInfo() {
   return (
-    <section id="contact" className="bg-ink">
-      <div className="mx-auto max-w-3xl px-4 py-16 text-ivory">
-        <SectionHeading title="도림원 방문 및 상담 안내" titleClassName="text-ivory" />
-        <dl className="space-y-3 text-base leading-relaxed text-ivory/90 md:text-lg">
+    <section id="visit" className="bg-ivory-dark">
+      <div className="mx-auto max-w-3xl px-4 py-16">
+        <SectionHeading title="도림원 방문 및 상담 안내" />
+        <dl className="space-y-3 text-base leading-relaxed text-ink-soft md:text-lg">
           <div className="flex gap-2">
-            <dt className="font-medium text-gold">주소</dt>
+            <dt className="font-medium text-forest">주소</dt>
             <dd>{siteInfo.address}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium text-gold">문의</dt>
+            <dt className="font-medium text-forest">문의</dt>
             <dd>{siteInfo.phone}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium text-gold">상담</dt>
+            <dt className="font-medium text-forest">상담</dt>
             <dd>고수차 구매, 수업 문의, 선물세트 문의, 차문화 교육 문의</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium text-gold">안내</dt>
+            <dt className="font-medium text-forest">안내</dt>
             <dd>방문 전 예약 권장</dd>
           </div>
         </dl>
-
-        <div className="mt-12 border-t border-gold/30 pt-12 text-center">
-          <p className="font-serif-kr text-xl font-semibold text-ivory md:text-2xl">
-            깊이 있는 차 한 잔을 찾고 계신가요?
-          </p>
-          <p className="mt-2 text-ivory/80">도림원에서 고수차와 보이차의 세계를 직접 만나보세요.</p>
-          <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <a
-              href={siteInfo.phoneHref}
-              className="rounded-full bg-forest px-6 py-3 text-center font-medium text-ivory shadow-md transition-colors hover:bg-forest-dark"
-            >
-              전화 문의하기
-            </a>
-            <a
-              href={siteInfo.kakaoUrl}
-              className="rounded-full bg-umber px-6 py-3 text-center font-medium text-ivory shadow-md transition-colors hover:bg-umber-dark"
-            >
-              카카오톡 문의하기
-            </a>
-            <a
-              href={siteInfo.phoneHref}
-              className="rounded-full border border-gold px-6 py-3 text-center font-medium text-gold transition-colors hover:bg-gold/10"
-            >
-              수업 상담하기
-            </a>
-            <a
-              href={siteInfo.mapUrl}
-              className="rounded-full border border-gold px-6 py-3 text-center font-medium text-gold transition-colors hover:bg-gold/10"
-            >
-              오시는 길 보기
-            </a>
-          </div>
-        </div>
+        <a
+          href={siteInfo.mapUrl}
+          className="mt-8 inline-block rounded-full border border-gold px-6 py-3 font-medium text-gold-deep transition-colors hover:bg-gold/10"
+        >
+          오시는 길 보기
+        </a>
       </div>
     </section>
   );
@@ -1151,29 +1288,123 @@ export function ContactSection() {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `npm test -- ContactSection`
-Expected: PASS (3 tests)
+Run: `npm test -- VisitInfo` — expect PASS (3 tests).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/components/ContactSection.tsx src/components/ContactSection.test.tsx
-git commit -m "Add contact section with visit info and inquiry CTAs"
+git add src/components/VisitInfo.tsx src/components/VisitInfo.test.tsx
+git commit -m "Add visit info section"
+```
+
+- [ ] **Step 6: Checkpoint — show the user**
+
+Screenshot VisitInfo. Report back and wait for approval before Checkpoint 6.
+
+---
+
+## Checkpoint 6: Contact
+
+### Task 14: FinalCTA (문의 CTA)
+
+**Files:**
+- Create: `src/components/FinalCTA.tsx`, `src/components/FinalCTA.test.tsx`
+
+**Interfaces:**
+- Consumes: `siteInfo` from `@/data/site`.
+- Produces: `<FinalCTA />` from `@/components/FinalCTA`, section `id="contact"` — the anchor target used by `Hero`'s CTAs and (Task 15) `StickyCTA`'s "수업 문의" link.
+
+- [ ] **Step 1: Write the failing test**
+
+```tsx
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { siteInfo } from "@/data/site";
+import { FinalCTA } from "./FinalCTA";
+
+describe("FinalCTA", () => {
+  it("renders the CTA copy", () => {
+    render(<FinalCTA />);
+    expect(screen.getByText("깊이 있는 차 한 잔을 찾고 계신가요?")).toBeInTheDocument();
+  });
+
+  it("links the phone CTA buttons to the tel: href", () => {
+    render(<FinalCTA />);
+    expect(screen.getByRole("link", { name: "전화 문의하기" })).toHaveAttribute("href", siteInfo.phoneHref);
+    expect(screen.getByRole("link", { name: "수업 상담하기" })).toHaveAttribute("href", siteInfo.phoneHref);
+  });
+
+  it("links the kakao button to the configured kakao URL", () => {
+    render(<FinalCTA />);
+    expect(screen.getByRole("link", { name: "카카오톡 문의하기" })).toHaveAttribute("href", siteInfo.kakaoUrl);
+  });
+});
+```
+
+- [ ] **Step 2: Run test to verify it fails**
+
+Run: `npm test -- FinalCTA` — expect FAIL, module not found.
+
+- [ ] **Step 3: Implement `src/components/FinalCTA.tsx`**
+
+```tsx
+import { siteInfo } from "@/data/site";
+
+export function FinalCTA() {
+  return (
+    <section id="contact" className="bg-ink">
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center text-ivory">
+        <p className="font-serif-kr text-xl font-semibold md:text-2xl">깊이 있는 차 한 잔을 찾고 계신가요?</p>
+        <p className="mt-2 text-ivory/80">도림원에서 고수차와 보이차의 세계를 직접 만나보세요.</p>
+        <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <a
+            href={siteInfo.phoneHref}
+            className="rounded-full bg-forest px-6 py-3 font-medium text-ivory shadow-md transition-colors hover:bg-forest-dark"
+          >
+            전화 문의하기
+          </a>
+          <a
+            href={siteInfo.kakaoUrl}
+            className="rounded-full bg-umber px-6 py-3 font-medium text-ivory shadow-md transition-colors hover:bg-umber-dark"
+          >
+            카카오톡 문의하기
+          </a>
+          <a
+            href={siteInfo.phoneHref}
+            className="rounded-full border border-gold px-6 py-3 font-medium text-gold-deep transition-colors hover:bg-gold/10"
+          >
+            수업 상담하기
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+```
+Note: the ghost-button text uses `text-gold-deep` (not `text-gold`) against the dark `bg-ink` background too — `gold-deep` still reads clearly on `ink` since `ink` is very dark; only the light `ivory` background required the darker variant. Keep this class as-is.
+
+- [ ] **Step 4: Run test to verify it passes**
+
+Run: `npm test -- FinalCTA` — expect PASS (3 tests).
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/components/FinalCTA.tsx src/components/FinalCTA.test.tsx
+git commit -m "Add final CTA section"
 ```
 
 ---
 
-### Task 12: StickyCTA (mobile fixed bar) + Footer
+### Task 15: StickyCTA (모바일 고정바) + Footer
 
 **Files:**
-- Create: `src/components/ui/StickyCTA.tsx`
-- Create: `src/components/ui/StickyCTA.test.tsx`
-- Create: `src/components/Footer.tsx`
-- Create: `src/components/Footer.test.tsx`
+- Create: `src/components/ui/StickyCTA.tsx`, `src/components/ui/StickyCTA.test.tsx`
+- Create: `src/components/Footer.tsx`, `src/components/Footer.test.tsx`
 
 **Interfaces:**
-- Consumes: `siteInfo` from `@/data/site`.
-- Produces: `<StickyCTA />` from `@/components/ui/StickyCTA` and `<Footer />` from `@/components/Footer`, both no-props, used by `page.tsx` in Task 13.
+- Consumes: `siteInfo`.
+- Produces: `<StickyCTA />` and `<Footer />` (no props), used by `page.tsx` in Task 16.
 
 - [ ] **Step 1: Write the failing test — `src/components/ui/StickyCTA.test.tsx`**
 
@@ -1199,8 +1430,7 @@ describe("StickyCTA", () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `npm test -- StickyCTA`
-Expected: FAIL — `Cannot find module './StickyCTA'`
+Run: `npm test -- StickyCTA` — expect FAIL, module not found.
 
 - [ ] **Step 3: Implement `src/components/ui/StickyCTA.tsx`**
 
@@ -1226,8 +1456,7 @@ export function StickyCTA() {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `npm test -- StickyCTA`
-Expected: PASS (2 tests)
+Run: `npm test -- StickyCTA` — expect PASS (2 tests).
 
 - [ ] **Step 5: Write the failing test — `src/components/Footer.test.tsx`**
 
@@ -1254,8 +1483,7 @@ describe("Footer", () => {
 
 - [ ] **Step 6: Run test to verify it fails**
 
-Run: `npm test -- Footer`
-Expected: FAIL — `Cannot find module './Footer'`
+Run: `npm test -- Footer` — expect FAIL, module not found.
 
 - [ ] **Step 7: Implement `src/components/Footer.tsx`**
 
@@ -1275,8 +1503,7 @@ export function Footer() {
 
 - [ ] **Step 8: Run test to verify it passes**
 
-Run: `npm test -- Footer`
-Expected: PASS (2 tests)
+Run: `npm test -- Footer` — expect PASS (2 tests).
 
 - [ ] **Step 9: Commit**
 
@@ -1287,17 +1514,203 @@ git commit -m "Add mobile sticky CTA bar and footer"
 
 ---
 
-### Task 13: Page assembly (`src/app/page.tsx`)
+### Task 16: Page assembly + scroll fade-in
 
 **Files:**
-- Modify: `src/app/page.tsx` (replace scaffolded content entirely)
+- Create: `src/hooks/useInView.ts`, `src/hooks/useInView.test.tsx`
+- Create: `src/components/ui/FadeIn.tsx`, `src/components/ui/FadeIn.test.tsx`
+- Modify: `src/app/page.tsx`
 - Create: `src/app/page.test.tsx`
 
 **Interfaces:**
-- Consumes: every component produced in Tasks 4–12 (`Hero`, `AboutDorimwon`, `DirectorProfile`, `CoreValues`, `TeaProducts`, `CourseSection`, `RoyalTeaMethod`, `ContactSection`, `Footer`, `StickyCTA`).
-- Produces: `export default function Home()` — the assembled page, verified to render every section heading in spec order.
+- Produces: `useInView<T extends HTMLElement>(options?): { ref, isInView }` from `@/hooks/useInView`.
+- Produces: `<FadeIn className?>{children}</FadeIn>` from `@/components/ui/FadeIn`.
+- Consumes: every component from Tasks 5–15.
+- Produces: `export default function Home()` from `src/app/page.tsx`, rendering all sections in order: Hero, About, DirectorProfile, CoreValues, TeaProducts, Gallery, CourseSection, RoyalTeaMethod, VisitInfo, FinalCTA, Footer, StickyCTA.
 
-- [ ] **Step 1: Write the failing test — `src/app/page.test.tsx`**
+- [ ] **Step 1: Write the failing test — `src/hooks/useInView.test.tsx`**
+
+```tsx
+import { act, render } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useInView } from "./useInView";
+
+type ObserverCallback = (entries: Array<{ isIntersecting: boolean }>) => void;
+let observedCallback: ObserverCallback | null = null;
+const disconnect = vi.fn();
+
+class FakeIntersectionObserver {
+  constructor(callback: ObserverCallback) {
+    observedCallback = callback;
+  }
+  observe = vi.fn();
+  disconnect = disconnect;
+}
+
+function TestComponent() {
+  const { ref, isInView } = useInView<HTMLDivElement>();
+  return (
+    <div ref={ref} data-testid="target">
+      {isInView ? "visible" : "hidden"}
+    </div>
+  );
+}
+
+describe("useInView", () => {
+  beforeEach(() => {
+    observedCallback = null;
+    disconnect.mockClear();
+    // @ts-expect-error - test double for a browser API jsdom does not implement
+    global.IntersectionObserver = FakeIntersectionObserver;
+  });
+
+  afterEach(() => {
+    // @ts-expect-error - remove the test double
+    delete global.IntersectionObserver;
+  });
+
+  it("flips isInView to true once the element intersects", () => {
+    const { getByTestId } = render(<TestComponent />);
+    expect(getByTestId("target")).toHaveTextContent("hidden");
+    act(() => {
+      observedCallback?.([{ isIntersecting: true }]);
+    });
+    expect(getByTestId("target")).toHaveTextContent("visible");
+  });
+
+  it("disconnects the observer after becoming visible", () => {
+    render(<TestComponent />);
+    act(() => {
+      observedCallback?.([{ isIntersecting: true }]);
+    });
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+});
+```
+
+- [ ] **Step 2: Run test to verify it fails**
+
+Run: `npm test -- useInView` — expect FAIL, module not found.
+
+- [ ] **Step 3: Implement `src/hooks/useInView.ts`**
+
+```ts
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+// fires once, then disconnects — a fade-in only needs to trigger the first time a section enters view
+export function useInView<T extends HTMLElement>(options?: IntersectionObserverInit) {
+  const ref = useRef<T | null>(null);
+  const [isInView, setIsInView] = useState(false);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setIsInView(true);
+        observer.disconnect();
+      }
+    }, options);
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [options]);
+
+  return { ref, isInView };
+}
+```
+
+- [ ] **Step 4: Run test to verify it passes**
+
+Run: `npm test -- useInView` — expect PASS (2 tests).
+
+- [ ] **Step 5: Write the failing test — `src/components/ui/FadeIn.test.tsx`**
+
+```tsx
+import { act, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FadeIn } from "./FadeIn";
+
+type ObserverCallback = (entries: Array<{ isIntersecting: boolean }>) => void;
+let observedCallback: ObserverCallback | null = null;
+
+class FakeIntersectionObserver {
+  constructor(callback: ObserverCallback) {
+    observedCallback = callback;
+  }
+  observe = vi.fn();
+  disconnect = vi.fn();
+}
+
+describe("FadeIn", () => {
+  beforeEach(() => {
+    observedCallback = null;
+    // @ts-expect-error - test double for a browser API jsdom does not implement
+    global.IntersectionObserver = FakeIntersectionObserver;
+  });
+
+  afterEach(() => {
+    // @ts-expect-error - remove the test double
+    delete global.IntersectionObserver;
+  });
+
+  it("starts translated/transparent, then becomes visible on intersection", () => {
+    render(
+      <FadeIn>
+        <p>내용</p>
+      </FadeIn>
+    );
+    const wrapper = screen.getByText("내용").parentElement as HTMLElement;
+    expect(wrapper).toHaveClass("opacity-0");
+    act(() => {
+      observedCallback?.([{ isIntersecting: true }]);
+    });
+    expect(wrapper).toHaveClass("opacity-100");
+  });
+});
+```
+
+- [ ] **Step 6: Run test to verify it fails**
+
+Run: `npm test -- FadeIn` — expect FAIL, module not found.
+
+- [ ] **Step 7: Implement `src/components/ui/FadeIn.tsx`**
+
+```tsx
+"use client";
+
+import type { ReactNode } from "react";
+import { useInView } from "@/hooks/useInView";
+
+type FadeInProps = {
+  children: ReactNode;
+  className?: string;
+};
+
+export function FadeIn({ children, className = "" }: FadeInProps) {
+  const { ref, isInView } = useInView<HTMLDivElement>({ threshold: 0.15 });
+
+  return (
+    <div
+      ref={ref}
+      className={`transition-all duration-700 ease-out ${
+        isInView ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
+      } ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+```
+
+- [ ] **Step 8: Run test to verify it passes**
+
+Run: `npm test -- FadeIn` — expect PASS (1 test).
+
+- [ ] **Step 9: Write the failing test — `src/app/page.test.tsx`**
 
 ```tsx
 import { render, screen } from "@testing-library/react";
@@ -1305,7 +1718,7 @@ import { describe, expect, it } from "vitest";
 import Home from "./page";
 
 describe("Home page", () => {
-  it("renders every section heading in the spec-defined order", () => {
+  it("renders every section heading in spec order, including the new Gallery section", () => {
     render(<Home />);
     const headingTexts = screen
       .getAllByRole("heading", { level: 1 })
@@ -1318,6 +1731,7 @@ describe("Home page", () => {
       "도림원 원장 이근주",
       "도림원이 지키는 세 가지 기준",
       "고수차와 보이차, 오래된 나무가 전하는 깊이",
+      "도림원의 공간과 차",
       "차를 제대로 배우는 도림원 수업",
       "황궁다법과 한중차문화 연구",
       "도림원 방문 및 상담 안내",
@@ -1331,37 +1745,59 @@ describe("Home page", () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 10: Run test to verify it fails**
 
-Run: `npm test -- page.test`
-Expected: FAIL — the default scaffolded page doesn't contain these headings.
+Run: `npm test -- page.test` — expect FAIL (default scaffolded page doesn't contain these headings).
 
-- [ ] **Step 3: Replace `src/app/page.tsx`**
+- [ ] **Step 11: Replace `src/app/page.tsx`**
 
 ```tsx
 import { AboutDorimwon } from "@/components/AboutDorimwon";
-import { ContactSection } from "@/components/ContactSection";
 import { CoreValues } from "@/components/CoreValues";
 import { CourseSection } from "@/components/CourseSection";
 import { DirectorProfile } from "@/components/DirectorProfile";
+import { FinalCTA } from "@/components/FinalCTA";
 import { Footer } from "@/components/Footer";
+import { Gallery } from "@/components/Gallery";
 import { Hero } from "@/components/Hero";
 import { RoyalTeaMethod } from "@/components/RoyalTeaMethod";
+import { FadeIn } from "@/components/ui/FadeIn";
 import { StickyCTA } from "@/components/ui/StickyCTA";
 import { TeaProducts } from "@/components/TeaProducts";
+import { VisitInfo } from "@/components/VisitInfo";
 
 export default function Home() {
   return (
     <>
-      <main>
+      <main id="main">
         <Hero />
-        <AboutDorimwon />
-        <DirectorProfile />
-        <CoreValues />
-        <TeaProducts />
-        <CourseSection />
-        <RoyalTeaMethod />
-        <ContactSection />
+        <FadeIn>
+          <AboutDorimwon />
+        </FadeIn>
+        <FadeIn>
+          <DirectorProfile />
+        </FadeIn>
+        <FadeIn>
+          <CoreValues />
+        </FadeIn>
+        <FadeIn>
+          <TeaProducts />
+        </FadeIn>
+        <FadeIn>
+          <Gallery />
+        </FadeIn>
+        <FadeIn>
+          <CourseSection />
+        </FadeIn>
+        <FadeIn>
+          <RoyalTeaMethod />
+        </FadeIn>
+        <FadeIn>
+          <VisitInfo />
+        </FadeIn>
+        <FadeIn>
+          <FinalCTA />
+        </FadeIn>
       </main>
       <Footer />
       <StickyCTA />
@@ -1370,38 +1806,40 @@ export default function Home() {
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [ ] **Step 12: Run test to verify it passes**
 
-Run: `npm test -- page.test`
-Expected: PASS (2 tests)
+Run: `npm test -- page.test` — expect PASS (2 tests).
 
-- [ ] **Step 5: Run the full test suite**
+- [ ] **Step 13: Run the full test suite**
 
-Run: `npm test`
-Expected: every test file from Tasks 2–13 passes.
+Run: `npm test` — expect every test file from Tasks 2–16 to pass.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 14: Commit**
 
 ```bash
-git add src/app/page.tsx src/app/page.test.tsx
-git commit -m "Assemble the full landing page in spec order"
+git add src/hooks/useInView.ts src/hooks/useInView.test.tsx src/components/ui/FadeIn.tsx src/components/ui/FadeIn.test.tsx src/app/page.tsx src/app/page.test.tsx
+git commit -m "Assemble full landing page with fade-in transitions"
 ```
+
+- [ ] **Step 15: Checkpoint — show the user**
+
+Screenshot the full assembled page at desktop and mobile widths, scroll through to confirm fade-ins feel smooth (not abrupt), and confirm the sticky CTA bar overlays correctly at the bottom on mobile. Report back and wait for approval before Checkpoint 7.
 
 ---
 
-### Task 14: SEO metadata, JSON-LD, and OG image
+## Checkpoint 7: SEO
+
+### Task 17: SEO metadata, JSON-LD, OG image, skip-link
 
 **Files:**
-- Create: `src/lib/seo.ts`
-- Create: `src/lib/seo.test.ts`
-- Modify: `src/app/layout.tsx` (use `buildMetadata()` and render the JSON-LD script tag)
-- Create: `src/app/opengraph-image.tsx`
-- Create: `src/app/opengraph-image.test.ts`
+- Create: `src/lib/seo.ts`, `src/lib/seo.test.ts`
+- Modify: `src/app/layout.tsx`
+- Create: `src/app/opengraph-image.tsx`, `src/app/opengraph-image.test.ts`
 
 **Interfaces:**
 - Produces: `buildMetadata(): Metadata` and `getLocalBusinessJsonLd(): Record<string, unknown>` from `@/lib/seo`.
-- Produces: `alt`, `size`, `contentType`, default export from `@/app/opengraph-image` (Next.js App Router file convention).
-- Note: `src/app/layout.tsx` itself is intentionally **not** unit-tested here — rendering the root `<html>`/`<body>` tree together with `next/font/google` inside jsdom is unreliable (font loading assumes the Next.js build pipeline, not a bare Vitest environment). Instead: (a) the metadata/JSON-LD *logic* is extracted into the pure, directly-testable functions in `src/lib/seo.ts` below, and (b) Task 16's `npm run build` is the integration check that `layout.tsx` actually compiles and renders correctly with fonts included.
+- Produces: `alt`, `size`, `contentType`, default export from `@/app/opengraph-image`.
+- Note: `layout.tsx` itself is not unit-tested here (rendering `<html>`/`<body>` with `next/font/google` in jsdom is unreliable) — Task 20's `npm run build` is the integration check.
 
 - [ ] **Step 1: Write the failing test — `src/lib/seo.test.ts`**
 
@@ -1435,8 +1873,7 @@ describe("getLocalBusinessJsonLd", () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `npm test -- seo`
-Expected: FAIL — `Cannot find module './seo'`
+Run: `npm test -- seo` — expect FAIL, module not found.
 
 - [ ] **Step 3: Implement `src/lib/seo.ts`**
 
@@ -1499,10 +1936,9 @@ export function getLocalBusinessJsonLd() {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `npm test -- seo`
-Expected: PASS (3 tests)
+Run: `npm test -- seo` — expect PASS (3 tests).
 
-- [ ] **Step 5: Update `src/app/layout.tsx` to use the real metadata and JSON-LD**
+- [ ] **Step 5: Update `src/app/layout.tsx`** — add real metadata, JSON-LD, and a skip-to-content link for keyboard users
 
 ```tsx
 import type { Metadata } from "next";
@@ -1534,6 +1970,13 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <body className={`${notoSerifKr.variable} ${notoSansKr.variable} font-sans-kr antialiased`}>
+        {/* visually hidden until focused — lets keyboard/screen-reader users jump past the Hero */}
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded focus:bg-forest focus:px-4 focus:py-2 focus:text-ivory"
+        >
+          본문 바로가기
+        </a>
         {children}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </body>
@@ -1559,8 +2002,7 @@ describe("opengraph-image metadata", () => {
 
 - [ ] **Step 7: Run test to verify it fails**
 
-Run: `npm test -- opengraph-image`
-Expected: FAIL — `Cannot find module './opengraph-image'`
+Run: `npm test -- opengraph-image` — expect FAIL, module not found.
 
 - [ ] **Step 8: Implement `src/app/opengraph-image.tsx`**
 
@@ -1599,324 +2041,156 @@ export default function OgImage() {
 
 - [ ] **Step 9: Run test to verify it passes**
 
-Run: `npm test -- opengraph-image`
-Expected: PASS (1 test)
+Run: `npm test -- opengraph-image` — expect PASS (1 test).
 
 - [ ] **Step 10: Commit**
 
 ```bash
 git add src/lib/seo.ts src/lib/seo.test.ts src/app/layout.tsx src/app/opengraph-image.tsx src/app/opengraph-image.test.ts
-git commit -m "Add SEO metadata, LocalBusiness JSON-LD, and OG image"
+git commit -m "Add SEO metadata, LocalBusiness JSON-LD, OG image, and skip-to-content link"
 ```
 
 ---
 
-### Task 15: Scroll fade-in animation
+### Task 18: Accessibility audit pass
 
-**Files:**
-- Create: `src/hooks/useInView.ts`
-- Create: `src/hooks/useInView.test.tsx`
-- Create: `src/components/ui/FadeIn.tsx`
-- Create: `src/components/ui/FadeIn.test.tsx`
-- Modify: `src/app/page.tsx` (wrap every section except `Hero` and `Footer`/`StickyCTA` in `FadeIn`)
+**Files:** none created — this task audits existing markup and fixes what it finds inline in the files listed.
 
-**Interfaces:**
-- Produces: `useInView<T extends HTMLElement>(options?: IntersectionObserverInit): { ref: RefObject<T | null>; isInView: boolean }` from `@/hooks/useInView`.
-- Produces: `<FadeIn className？: string>{children}</FadeIn>` from `@/components/ui/FadeIn`, which internally uses `useInView`.
+**Interfaces:** none (audit/fix task; no new exports).
 
-- [ ] **Step 1: Write the failing test — `src/hooks/useInView.test.tsx`**
+- [ ] **Step 1: Contrast check**
 
-```tsx
-import { act, render } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useInView } from "./useInView";
+Manually verify (e.g. via the browser inspector's contrast checker, or WebAIM's contrast formula) that `--color-gold-deep` (`#8a6a2e`) on `--color-ivory` (`#f7f3ea`) and on `--color-ink` (`#1c1c1a`) both meet 4.5:1 for normal text. If either fails, darken/lighten `gold-deep` in `src/app/globals.css` (Task 1) until both pass, then re-run `npm test` to confirm no test asserted the old hex value (none do — all tests reference the `text-gold-deep` class, not a literal color).
 
-type ObserverCallback = (entries: Array<{ isIntersecting: boolean }>) => void;
+- [ ] **Step 2: Heading order check**
 
-let observedCallback: ObserverCallback | null = null;
-const disconnect = vi.fn();
+Run `npm test -- page.test` and re-read the asserted heading array (Task 16, Step 9) — confirm it's exactly one `<h1>` (Hero) followed by `<h2>`s in document order with no skipped levels. This already passes if Task 16 is complete; this step is a deliberate re-confirmation before shipping.
 
-class FakeIntersectionObserver {
-  constructor(callback: ObserverCallback) {
-    observedCallback = callback;
-  }
-  observe = vi.fn();
-  disconnect = disconnect;
-}
+- [ ] **Step 3: Alt text audit**
 
-function TestComponent() {
-  const { ref, isInView } = useInView<HTMLDivElement>();
-  return (
-    <div ref={ref} data-testid="target">
-      {isInView ? "visible" : "hidden"}
-    </div>
-  );
-}
+Grep every `<PhotoFrame` usage across `src/components/**/*.tsx` and confirm each `alt` prop is a real Korean sentence describing the photo's content (not a filename or empty string) — cross-check against `src/data/media.ts` (Task 3). All 4 `media.*` alt strings and the 4 `media.gallery[].alt` strings already satisfy this; this step is a confirmation, not new code.
 
-describe("useInView", () => {
-  beforeEach(() => {
-    observedCallback = null;
-    disconnect.mockClear();
-    // @ts-expect-error - test double for a browser API jsdom does not implement
-    global.IntersectionObserver = FakeIntersectionObserver;
-  });
+- [ ] **Step 4: Landmark and keyboard check**
 
-  afterEach(() => {
-    // @ts-expect-error - remove the test double
-    delete global.IntersectionObserver;
-  });
+Confirm in `src/app/page.tsx` (Task 16) that page content is wrapped in `<main id="main">` and that `src/app/layout.tsx` (Task 17) has the skip-link as the first focusable element in `<body>`. Using the preview tool, press Tab once on page load and confirm the skip-link becomes visible before any other element receives focus.
 
-  it("flips isInView to true once the element intersects", () => {
-    const { getByTestId } = render(<TestComponent />);
-    expect(getByTestId("target")).toHaveTextContent("hidden");
+- [ ] **Step 5: Report**
 
-    act(() => {
-      observedCallback?.([{ isIntersecting: true }]);
-    });
-
-    expect(getByTestId("target")).toHaveTextContent("visible");
-  });
-
-  it("disconnects the observer after becoming visible", () => {
-    render(<TestComponent />);
-    act(() => {
-      observedCallback?.([{ isIntersecting: true }]);
-    });
-    expect(disconnect).toHaveBeenCalledTimes(1);
-  });
-});
-```
-
-- [ ] **Step 2: Run test to verify it fails**
-
-Run: `npm test -- useInView`
-Expected: FAIL — `Cannot find module './useInView'`
-
-- [ ] **Step 3: Implement `src/hooks/useInView.ts`**
-
-```ts
-"use client";
-
-import { useEffect, useRef, useState } from "react";
-
-export function useInView<T extends HTMLElement>(options?: IntersectionObserverInit) {
-  const ref = useRef<T | null>(null);
-  const [isInView, setIsInView] = useState(false);
-
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setIsInView(true);
-        observer.disconnect();
-      }
-    }, options);
-
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [options]);
-
-  return { ref, isInView };
-}
-```
-
-- [ ] **Step 4: Run test to verify it passes**
-
-Run: `npm test -- useInView`
-Expected: PASS (2 tests)
-
-- [ ] **Step 5: Write the failing test — `src/components/ui/FadeIn.test.tsx`**
-
-```tsx
-import { act, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FadeIn } from "./FadeIn";
-
-type ObserverCallback = (entries: Array<{ isIntersecting: boolean }>) => void;
-let observedCallback: ObserverCallback | null = null;
-
-class FakeIntersectionObserver {
-  constructor(callback: ObserverCallback) {
-    observedCallback = callback;
-  }
-  observe = vi.fn();
-  disconnect = vi.fn();
-}
-
-describe("FadeIn", () => {
-  beforeEach(() => {
-    observedCallback = null;
-    // @ts-expect-error - test double for a browser API jsdom does not implement
-    global.IntersectionObserver = FakeIntersectionObserver;
-  });
-
-  afterEach(() => {
-    // @ts-expect-error - remove the test double
-    delete global.IntersectionObserver;
-  });
-
-  it("starts translated and transparent, then becomes visible on intersection", () => {
-    render(
-      <FadeIn>
-        <p>내용</p>
-      </FadeIn>
-    );
-    const wrapper = screen.getByText("내용").parentElement as HTMLElement;
-    expect(wrapper).toHaveClass("opacity-0");
-
-    act(() => {
-      observedCallback?.([{ isIntersecting: true }]);
-    });
-
-    expect(wrapper).toHaveClass("opacity-100");
-  });
-});
-```
-
-- [ ] **Step 6: Run test to verify it fails**
-
-Run: `npm test -- FadeIn`
-Expected: FAIL — `Cannot find module './FadeIn'`
-
-- [ ] **Step 7: Implement `src/components/ui/FadeIn.tsx`**
-
-```tsx
-"use client";
-
-import type { ReactNode } from "react";
-import { useInView } from "@/hooks/useInView";
-
-type FadeInProps = {
-  children: ReactNode;
-  className?: string;
-};
-
-export function FadeIn({ children, className = "" }: FadeInProps) {
-  const { ref, isInView } = useInView<HTMLDivElement>({ threshold: 0.15 });
-
-  return (
-    <div
-      ref={ref}
-      className={`transition-all duration-700 ease-out ${
-        isInView ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
-      } ${className}`}
-    >
-      {children}
-    </div>
-  );
-}
-```
-
-- [ ] **Step 8: Run test to verify it passes**
-
-Run: `npm test -- FadeIn`
-Expected: PASS (1 test)
-
-- [ ] **Step 9: Wrap sections in `src/app/page.tsx` with `FadeIn`**
-
-```tsx
-import { AboutDorimwon } from "@/components/AboutDorimwon";
-import { ContactSection } from "@/components/ContactSection";
-import { CoreValues } from "@/components/CoreValues";
-import { CourseSection } from "@/components/CourseSection";
-import { DirectorProfile } from "@/components/DirectorProfile";
-import { Footer } from "@/components/Footer";
-import { Hero } from "@/components/Hero";
-import { RoyalTeaMethod } from "@/components/RoyalTeaMethod";
-import { FadeIn } from "@/components/ui/FadeIn";
-import { StickyCTA } from "@/components/ui/StickyCTA";
-import { TeaProducts } from "@/components/TeaProducts";
-
-export default function Home() {
-  return (
-    <>
-      <main>
-        <Hero />
-        <FadeIn>
-          <AboutDorimwon />
-        </FadeIn>
-        <FadeIn>
-          <DirectorProfile />
-        </FadeIn>
-        <FadeIn>
-          <CoreValues />
-        </FadeIn>
-        <FadeIn>
-          <TeaProducts />
-        </FadeIn>
-        <FadeIn>
-          <CourseSection />
-        </FadeIn>
-        <FadeIn>
-          <RoyalTeaMethod />
-        </FadeIn>
-        <FadeIn>
-          <ContactSection />
-        </FadeIn>
-      </main>
-      <Footer />
-      <StickyCTA />
-    </>
-  );
-}
-```
-
-- [ ] **Step 10: Re-run the page test from Task 13 to confirm FadeIn didn't break section order**
-
-Run: `npm test -- page.test`
-Expected: PASS (2 tests) — `FadeIn` is a transparent wrapper `<div>`, so heading roles/order are unaffected.
-
-- [ ] **Step 11: Run the full test suite**
-
-Run: `npm test`
-Expected: all test files pass.
-
-- [ ] **Step 12: Commit**
+Summarize pass/fail for each of the 4 checks above. If any failed and required a fix, re-run `npm test` and `npm run build` to confirm nothing broke, then commit:
 
 ```bash
-git add src/hooks/useInView.ts src/hooks/useInView.test.tsx src/components/ui/FadeIn.tsx src/components/ui/FadeIn.test.tsx src/app/page.tsx
-git commit -m "Add scroll fade-in animation for section entrances"
+git add -A
+git commit -m "Fix accessibility issues found in audit pass"
 ```
+(Skip the commit if the audit found no issues to fix.)
+
+- [ ] **Step 6: Checkpoint — show the user**
+
+Report the audit results (contrast ratios, heading order, alt text, skip-link behavior) and wait for approval before Checkpoint 8.
 
 ---
 
-### Task 16: Final build, lint, and manual QA verification
+## Checkpoint 8: QA
 
-**Files:** none created — this task only runs verification commands and the browser preview.
+### Task 19: Performance pass
 
-**Interfaces:** none (verification-only task).
+**Files:** none created — this task verifies existing choices and documents results; any fix goes into the file it concerns.
+
+**Interfaces:** none.
+
+- [ ] **Step 1: Confirm the LCP image is not lazy-loaded**
+
+Re-check `src/components/Hero.tsx` (Task 5) — confirm `priority` is passed to the Hero's `PhotoFrame` and that no other `PhotoFrame` usage on the page passes `priority` (only one image should skip lazy-loading).
+
+- [ ] **Step 2: Confirm no layout-shift-prone images**
+
+Confirm every `PhotoFrame` usage (Tasks 5, 7, 10, 11, 12) renders inside a fixed-`aspect-*` wrapper (this is guaranteed by `PhotoFrame`'s own implementation from Task 4 — this step is a grep-confirmation, not new code).
+
+- [ ] **Step 3: Run a Lighthouse pass**
+
+Run: `npm run build && npm run start` (or use the preview tool's dev server) and run:
+```bash
+npx lighthouse http://localhost:3000 --only-categories=performance,accessibility,seo,best-practices --output=json --output-path=./lighthouse-report.json --chrome-flags="--headless"
+```
+Read the resulting Performance score. If it is below 90, the most likely causes are: (a) an oversized/uncompressed source photo — if so, note which file for a future manual crop/compress pass (do not add an image pipeline dependency to fix this now — flag it in Task 22's checklist instead), or (b) a render-blocking font — confirm `next/font` is used everywhere (it is, from Task 1) since it self-hosts and inlines font-display: swap automatically.
+
+- [ ] **Step 4: Report**
+
+State the Lighthouse Performance/Accessibility/SEO/Best-Practices scores. If Performance is still below 90 after Step 3's checks, do not attempt further optimization here — record it as a known follow-up in Task 22's checklist rather than adding new dependencies or infrastructure.
+
+---
+
+### Task 20: Final build, lint, test, and responsive QA
+
+**Files:** none created.
+
+**Interfaces:** none.
 
 - [ ] **Step 1: Run the full automated check suite**
 
-Run: `npm run lint`
-Expected: no errors.
+Run: `npm run lint` — expect no errors.
+Run: `npm test` — expect every test file from Tasks 2–19 to pass.
+Run: `npm run build` — expect success (this is the integration check for fonts/metadata/JSON-LD/OG image that jsdom cannot exercise directly).
 
-Run: `npm test`
-Expected: every test file across Tasks 2–15 passes.
+- [ ] **Step 2: Desktop visual check**
 
-Run: `npm run build`
-Expected: build completes successfully — this is the integration check that `layout.tsx` (fonts, metadata, JSON-LD) and `opengraph-image.tsx` compile and render correctly under the real Next.js build pipeline, which Vitest/jsdom cannot fully exercise.
+`preview_start` → `preview_screenshot` at the default (desktop) size. Verify: Hero is a left-text/right-photo two-column layout, all sections appear in order (including Gallery), only the 5-color brand palette is visible, no placeholder boxes remain anywhere.
 
-- [ ] **Step 2: Start the dev server and open it in the preview tool**
+- [ ] **Step 3: Mobile visual check**
 
-Use `preview_start` with a `dev` config running `npm run dev`, then `preview_screenshot` at the default (desktop) size.
+`preview_resize` with `preset: "mobile"` → `preview_screenshot`. Verify: Hero stacks photo-above-text, `DirectorProfile` career cards are single-column, `StickyCTA` is fixed to the bottom, and page content isn't obscured behind it (Footer's `pb-20` reserves the space, from Task 15).
 
-Verify: Hero renders as a left-text/right-image two-column layout, all 9 sections appear in order, brand colors (ink/forest/umber/gold/ivory) are visible and no other colors appear.
+- [ ] **Step 4: Tablet visual check**
 
-- [ ] **Step 3: Verify mobile layout**
+`preview_resize` with `preset: "tablet"` → `preview_screenshot`. Verify no broken layout at the intermediate breakpoint (Gallery's `sm:grid-cols-2` and DirectorProfile's `sm:grid-cols-2` should both be active here).
 
-Use `preview_resize` with `preset: "mobile"`, then `preview_screenshot`.
+- [ ] **Step 5: Interactive-element check**
 
-Verify: Hero stacks image-above-text, the `DirectorProfile` career cards render in a single column, and the `StickyCTA` bar is fixed to the bottom of the viewport.
+`preview_snapshot` and confirm: all three phone-link instances (`전화 문의하기`, `전화 문의`, `수업 상담하기`) expose `href="tel:01051958858"`; Hero's two CTAs and the sticky bar's "수업 문의" link all point to `#contact`; `오시는 길 보기` points to the configured `mapUrl`.
 
-- [ ] **Step 4: Verify interactive elements via the accessibility snapshot**
+- [ ] **Step 6: Report and fix loop**
 
-Use `preview_snapshot` and confirm:
-- The phone links (`전화 문의하기`, `전화 문의`, `수업 상담하기`) all expose `href="tel:01051958858"`.
-- The Hero's two CTA links and the sticky bar's "수업 문의" link all point to `#contact`.
+Summarize pass/fail for lint, test, build, and the three visual checks. If anything fails, treat it as a bug: fix it in the relevant task's files, re-run this task's steps from Step 1, and only proceed once everything passes.
 
-- [ ] **Step 5: Report results**
+---
 
-Summarize pass/fail for lint, test, build, and the two visual checks (desktop/mobile). If any check fails, treat it as a bug: return to the relevant task above, fix it, and re-run this task's steps from Step 1.
+### Task 21: Vercel production deployment
+
+**Files:** none created.
+
+**Interfaces:** none.
+
+- [ ] **Step 1: Confirm the Vercel CLI is available and already authenticated**
+
+Run: `vercel whoami` — expect it to print a logged-in account name (the user confirmed this is already set up on this machine). If it fails, stop and report back — do not attempt to log in or configure credentials.
+
+- [ ] **Step 2: Deploy to production**
+
+Run: `vercel --prod`
+This both links the project (first run) and deploys. Accept the CLI's default answers for project name/scope unless the user has stated a preference.
+
+- [ ] **Step 3: Report the deployed URL**
+
+Capture the production URL printed by the CLI and report it back to the user.
+
+---
+
+### Task 22: Final checklist deliverable
+
+**Files:** none created — this task produces a report, not code.
+
+**Interfaces:** none.
+
+- [ ] **Step 1: Compile the outstanding-items checklist**
+
+Report a checklist covering at minimum:
+- [ ] `data/site.ts`'s `kakaoUrl` is still a `#` placeholder — needs the real Kakao channel URL.
+- [ ] `data/site.ts`'s `mapUrl` is still a `#` placeholder — needs the real Naver Map/Kakao Map link.
+- [ ] `lib/seo.ts`'s `naver-site-verification` value is empty — needs the real code once issued by Naver Search Advisor.
+- [ ] Any Lighthouse Performance finding from Task 19 that scored below 90 and was deferred rather than fixed (state which, if any).
+- [ ] Any accessibility finding from Task 18 that was noted but not auto-fixable within this scope (state which, if any).
+- [ ] Confirm whether the user wants additional/replacement photos beyond the 8 selected in Task 3 (e.g., a dedicated exterior/signage shot, which wasn't available among the reviewed photos).
+
+- [ ] **Step 2: Deliver**
+
+Present this checklist to the user alongside the Task 21 deployment URL as the final summary of the engagement.
