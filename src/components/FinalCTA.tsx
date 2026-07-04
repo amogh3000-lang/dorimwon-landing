@@ -21,7 +21,7 @@ export function FinalCTA() {
           </a>
           <a
             href={siteInfo.phoneHref}
-            className="rounded-full border border-gold px-6 py-3 font-medium text-gold-deep transition-colors hover:bg-gold/10"
+            className="rounded-full border border-gold px-6 py-3 font-medium text-gold transition-colors hover:bg-gold/10"
           >
             수업 상담하기
           </a>

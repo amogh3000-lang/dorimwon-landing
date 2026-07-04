@@ -7,8 +7,10 @@
   --color-forest-dark: #14291d;
   --color-umber: #6b4a30;
   --color-umber-dark: #52381f;
+  /* --color-gold as text (not just borders/backgrounds) meets WCAG AA (4.5:1) on dark surfaces like --color-ink (7.07:1) */
   --color-gold: #c8a15b;
-  /* darker than --color-gold: meets WCAG AA (4.5:1) for text on ivory; --color-gold stays for borders/backgrounds only */
+  /* darker than --color-gold: meets WCAG AA (4.5:1) for text on light surfaces like --color-ivory (4.53:1) only —
+     do NOT use text-gold-deep on dark backgrounds (e.g. bg-ink); use text-gold there instead (see FinalCTA) */
   --color-gold-deep: #8a6a2e;
   --color-ivory: #f7f3ea;
   --color-ivory-dark: #efe8d8;
