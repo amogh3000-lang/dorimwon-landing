@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #1c1c1a;
+  --color-ink-soft: #3a3a36;
+  --color-forest: #1f3d2c;
+  --color-forest-dark: #14291d;
+  --color-umber: #6b4a30;
+  --color-umber-dark: #52381f;
+  --color-gold: #c8a15b;
+  /* darker than --color-gold: meets WCAG AA (4.5:1) for text on ivory; --color-gold stays for borders/backgrounds only */
+  --color-gold-deep: #8a6a2e;
+  --color-ivory: #f7f3ea;
+  --color-ivory-dark: #efe8d8;
+
+  --font-serif-kr: var(--font-noto-serif-kr);
+  --font-sans-kr: var(--font-noto-sans-kr);
+}
+
+body {
+  background-color: var(--color-ivory);
+  color: var(--color-ink);
+}
+
+/* visible keyboard-focus ring on every interactive element, site-wide */
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--color-gold-deep);
+  outline-offset: 2px;
+}
