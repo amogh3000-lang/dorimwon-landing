@@ -25,9 +25,21 @@ body {
   color: var(--color-ink);
 }
 
-/* visible keyboard-focus ring on every interactive element, site-wide */
+/* visible keyboard-focus ring on every interactive element, site-wide.
+   Default (light backgrounds: --color-ivory, --color-ivory-dark): gold-deep
+   clears WCAG 1.4.11's 3:1 non-text contrast requirement there (5.30:1 / 4.81:1),
+   same as it does for text. On dark backgrounds (--color-ink) gold-deep only
+   reaches 2.907:1 and fails, so .bg-ink re-points --color-focus-ring at
+   --color-gold (7.075:1 on ink) — see .bg-ink override below. */
 a:focus-visible,
 button:focus-visible {
-  outline: 2px solid var(--color-gold-deep);
+  outline: 2px solid var(--color-focus-ring, var(--color-gold-deep));
   outline-offset: 2px;
+}
+
+/* Dark-background containers (FinalCTA, StickyCTA, Footer all use bg-ink):
+   swap the focus ring to --color-gold, which meets 3:1 against --color-ink
+   (7.075:1) — gold-deep only reaches 2.907:1 there and fails. */
+.bg-ink {
+  --color-focus-ring: var(--color-gold);
 }
